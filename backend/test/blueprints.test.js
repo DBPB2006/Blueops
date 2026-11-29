@@ -1,8 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
-const sampleFixture = require('../../../packages/schema/fixtures/sample_fixture.json');
-const brokenFixture = require('../../../packages/schema/fixtures/broken_fixture.json');
+const { sampleFixture, brokenFixture } = require('@blueops/schema/fixtures');
 const { createBlueprintService } = require('../src/services/BlueprintService');
 const { createBlueprintController } = require('../src/controllers/blueprintController');
 
@@ -119,8 +118,8 @@ function createInMemoryBlueprintDb() {
 }
 
 describe('Express App Bootstrap (Zero Mongoose)', () => {
-  it('loads apps/api/app.js cleanly with Prisma & @blueops packages', () => {
-    const app = require('../app');
+  it('loads backend/src/app.js cleanly with Prisma & @blueops packages', () => {
+    const app = require('../src/app');
     assert.equal(typeof app, 'function');
   });
 });

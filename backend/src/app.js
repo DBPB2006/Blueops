@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
-require('express-async-errors'); // Async error handling globally
-const { errorHandler, notFound } = require('./src/middleware/errorMiddleware');
+require('express-async-errors');
+const { errorHandler, notFound } = require('./middleware/errorMiddleware');
 
 const app = express();
 
@@ -15,8 +15,8 @@ app.get('/', (req, res) => {
 });
 
 // Routes
-app.use('/api/auth', require('./src/routes/authRoutes'));
-app.use('/api/projects', require('./src/routes/projectRoutes'));
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/projects', require('./routes/projectRoutes'));
 
 // Error Handling Middleware
 app.use(notFound);

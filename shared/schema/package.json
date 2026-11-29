@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "description": "Canonical Zod schemas and fixtures for BlueOps",
   "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./fixtures": "./fixtures/index.js"
+  },
   "scripts": {
     "test": "node --test"
   },

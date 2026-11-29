@@ -4,15 +4,26 @@
   "private": true,
   "description": "BlueOps: Application Deployment Orchestration for Solo Developers and Small Teams",
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "frontend",
+    "backend",
+    "runner",
+    "shared/*"
   ],
   "scripts": {
-    "dev:web": "npm run dev --workspace=@blueops/web",
-    "dev:api": "npm run dev --workspace=@blueops/api",
-    "build:web": "npm run build --workspace=@blueops/web",
+    "dev:frontend": "npm run dev --workspace=@blueops/frontend",
+    "dev:backend": "npm run dev --workspace=@blueops/backend",
+    "build:frontend": "npm run build --workspace=@blueops/frontend",
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:backend": "npm run test --workspace=@blueops/backend",
+    "test:runner": "npm run test --workspace=@blueops/runner",
+    "test:schema": "npm run test --workspace=@blueops/schema",
+    "test:graph": "npm run test --workspace=@blueops/graph",
+    "test:validator": "npm run test --workspace=@blueops/validator",
+    "test:generators": "npm run test --workspace=@blueops/generators",
+    "db:up": "docker compose up -d postgres",
+    "db:generate": "npm run prisma:generate --workspace=@blueops/backend",
+    "db:migrate": "npm run prisma:migrate --workspace=@blueops/backend"
   },
   "keywords": [
     "blueops",

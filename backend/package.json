@@ -1,11 +1,11 @@
 {
-  "name": "@blueops/api",
+  "name": "@blueops/backend",
   "version": "1.0.0",
-  "description": "BlueOps Control Plane API",
-  "main": "server.js",
+  "description": "BlueOps Control Plane Backend API",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "nodemon server.js",
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
     "test": "node --test",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev"

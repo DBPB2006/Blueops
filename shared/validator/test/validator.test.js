@@ -3,8 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const sampleFixture = require('../../schema/fixtures/sample_fixture.json');
-const brokenFixture = require('../../schema/fixtures/broken_fixture.json');
+const { sampleFixture, brokenFixture } = require('@blueops/schema/fixtures');
 
 const {
   validateBlueprint,
