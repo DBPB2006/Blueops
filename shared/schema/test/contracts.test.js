@@ -1,11 +1,14 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  BlueprintSchema,
   AnalysisResultSchema,
   ExecutionJobSchema,
+  PlanSummarySchema,
   RUNNER_COMMAND_ALLOWLIST,
   RunnerActionSchema
 } = require('../src/index');
+const { sampleFixture } = require('../fixtures');
 
 describe('AnalysisResultSchema Contract Validation', () => {
   const validAnalysis = {
@@ -244,5 +247,49 @@ describe('ExecutionJobSchema & Allowlist Contract Validation', () => {
       ]
     };
     assert.equal(ExecutionJobSchema.safeParse(dupArtifacts).success, false);
+  });
+});
+
+describe('BlueprintSchema Strategy & Targets Alignment', () => {
+  it('preserves optional strategy and targets while rejecting invalid targets', () => {
+    const withMeta = {
+      ...sampleFixture,
+      strategy: 'containers_behind_lb',
+      targets: ['docker', 'terraform-aws']
+    };
+    const ok = BlueprintSchema.safeParse(withMeta);
+    assert.equal(ok.success, true);
+    assert.equal(ok.data.strategy, 'containers_behind_lb');
+    assert.deepEqual(ok.data.targets, ['docker', 'terraform-aws']);
+
+    const badTarget = {
+      ...sampleFixture,
+      targets: ['gcp-cloud-run']
+    };
+    assert.equal(BlueprintSchema.safeParse(badTarget).success, false);
+  });
+
+  it('allows safe relative rootDir on compute components and rejects path traversal', () => {
+    const withRootDir = structuredClone(sampleFixture);
+    withRootDir.components[0].config.rootDir = 'frontend';
+    withRootDir.components[1].config.rootDir = 'backend/api';
+    assert.equal(BlueprintSchema.safeParse(withRootDir).success, true);
+
+    const badRootDir = structuredClone(sampleFixture);
+    badRootDir.components[0].config.rootDir = '../../etc';
+    assert.equal(BlueprintSchema.safeParse(badRootDir).success, false);
+  });
+
+  it('validates PlanSummarySchema for parsed terraform plan diffs', () => {
+    const plan = {
+      create: [{ address: 'aws_vpc.main', type: 'aws_vpc', name: 'main', action: 'create' }],
+      update: [],
+      destroy: [],
+      unchangedCount: 2,
+      hasDestructiveChanges: false
+    };
+    const res = PlanSummarySchema.safeParse(plan);
+    assert.equal(res.success, true);
+    assert.equal(res.data.create.length, 1);
   });
 });

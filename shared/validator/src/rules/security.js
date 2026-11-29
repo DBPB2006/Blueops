@@ -1,6 +1,6 @@
 const { createIssue, SEVERITIES } = require('../issues');
 
-const PRIVATE_ONLY_KINDS = new Set(['postgres', 'redis', 'queue', 'background_worker']);
+const PRIVATE_ONLY_KINDS = new Set(['postgres', 'mysql', 'mongodb', 'redis', 'queue', 'background_worker']);
 const SECRET_VALUE_PATTERNS = [
   /=/,
   /:\/\//,

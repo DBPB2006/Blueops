@@ -1,12 +1,19 @@
 const { validateBlueprint } = require('@blueops/validator');
+const { createDefaultRegistry } = require('@blueops/generators');
+
+const defaultGeneratorRegistry = createDefaultRegistry();
 
 class ValidationService {
   /**
-   * Runs the canonical isomorphic @blueops/validator engine on a Blueprint definition.
-   * Always executed server-side before state transitions (validated / approved).
+   * Runs the canonical isomorphic @blueops/validator engine plus generator
+   * supports() compatibility rules on a Blueprint definition.
    */
   static validate(definition, options = {}) {
-    return validateBlueprint(definition, options);
+    const generators = options.generators || defaultGeneratorRegistry.list();
+    return validateBlueprint(definition, {
+      ...options,
+      generators
+    });
   }
 }
 

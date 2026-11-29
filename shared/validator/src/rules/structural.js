@@ -84,6 +84,16 @@ function runStructuralRules(blueprint) {
         target: { type: 'blueprint', id: blueprintId, field: 'components' }
       }));
     }
+
+    const frontends = components.filter((c) => c && c.kind === 'static_frontend');
+    if (frontends.length > 1) {
+      issues.push(createIssue({
+        severity: SEVERITIES.INFO,
+        code: 'STRUCTURAL_MULTIPLE_FRONTENDS',
+        message: `Primary frontend '${frontends[0].id}' serves '/'; additional static frontends (${frontends.slice(1).map((f) => f.id).join(', ')}) route via '/<id>/*' on the ALB.`,
+        target: { type: 'blueprint', id: blueprintId, field: 'components' }
+      }));
+    }
   }
 
   return issues;

@@ -48,6 +48,10 @@ const RUNNER_COMMAND_ALLOWLIST = Object.freeze({
     binary: 'terraform',
     fixedArgs: Object.freeze(['apply', '-input=false', '-no-color', '-auto-approve', 'tfplan'])
   }),
+  terraform_apply_target: Object.freeze({
+    binary: 'terraform',
+    fixedArgs: Object.freeze(['apply', '-input=false', '-no-color', '-auto-approve'])
+  }),
   terraform_destroy: Object.freeze({
     binary: 'terraform',
     fixedArgs: Object.freeze(['destroy', '-input=false', '-no-color', '-auto-approve'])
@@ -56,6 +60,10 @@ const RUNNER_COMMAND_ALLOWLIST = Object.freeze({
     binary: 'docker',
     fixedArgs: Object.freeze(['build'])
   }),
+  docker_push: Object.freeze({
+    binary: 'docker',
+    fixedArgs: Object.freeze(['push'])
+  }),
   docker_compose_up: Object.freeze({
     binary: 'docker',
     fixedArgs: Object.freeze(['compose', 'up', '-d'])
@@ -63,6 +71,10 @@ const RUNNER_COMMAND_ALLOWLIST = Object.freeze({
   docker_compose_down: Object.freeze({
     binary: 'docker',
     fixedArgs: Object.freeze(['compose', 'down'])
+  }),
+  aws_ecr_login: Object.freeze({
+    binary: 'aws',
+    fixedArgs: Object.freeze(['ecr', 'get-login-password'])
   })
 });
 
@@ -72,10 +84,13 @@ const RunnerActionSchema = z.enum([
   'terraform_plan',
   'terraform_show_plan',
   'terraform_apply',
+  'terraform_apply_target',
   'terraform_destroy',
   'docker_build',
+  'docker_push',
   'docker_compose_up',
-  'docker_compose_down'
+  'docker_compose_down',
+  'aws_ecr_login'
 ]);
 
 const ExecutionJobStatusSchema = z.enum([
@@ -157,6 +172,22 @@ const ExecutionJobSchema = z.object({
   });
 });
 
+const PlanResourceChangeSchema = z.object({
+  address: z.string().min(1),
+  type: z.string().min(1),
+  name: z.string().min(1),
+  action: z.enum(['create', 'update', 'replace', 'delete'])
+});
+
+const PlanSummarySchema = z.object({
+  formatVersion: z.literal(1).default(1),
+  create: z.array(PlanResourceChangeSchema).default([]),
+  update: z.array(PlanResourceChangeSchema).default([]),
+  destroy: z.array(PlanResourceChangeSchema).default([]),
+  unchangedCount: z.number().int().min(0).default(0),
+  hasDestructiveChanges: z.boolean().default(false)
+});
+
 module.exports = {
   RUNNER_COMMAND_ALLOWLIST,
   RunnerActionSchema,
@@ -167,5 +198,7 @@ module.exports = {
   ExecutionJobArtifactSchema,
   ExecutionJobStepSchema,
   ExecutionJobSchema,
+  PlanResourceChangeSchema,
+  PlanSummarySchema,
   isSafeRelativePath
 };

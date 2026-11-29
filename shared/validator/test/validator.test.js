@@ -239,6 +239,42 @@ describe('@blueops/validator - Isomorphic Pre-Flight Validation Engine', () => {
       assert.ok(result.errors.some((e) => e.code === 'CATALOG_STRATEGY_AVAILABILITY_MISMATCH'));
       assert.ok(CAPABILITY_CATALOG.containers_behind_lb.requiresLoadBalancer);
     });
+
+    it('rejects RDS backup retentionDays > 35 and unknown dependsOn targets, and advises cache for high-traffic MySQL', () => {
+      const bp = clone(sampleFixture);
+      bp.components[2] = {
+        id: 'db',
+        kind: 'mysql',
+        label: 'MySQL',
+        zone: 'private',
+        config: { version: '8.0', backup: { enabled: true, retentionDays: 60 } }
+      };
+      const invalidRetention = validateBlueprint(bp);
+      assert.equal(invalidRetention.valid, false);
+      assert.ok(invalidRetention.errors.some((e) => e.code === 'CONFIG_INVALID_BACKUP_RETENTION'));
+
+      bp.components[2].config.backup.retentionDays = 7;
+      bp.requirements.expectedUsers = 'high';
+      const cacheAdvisory = validateBlueprint(bp);
+      assert.equal(cacheAdvisory.valid, true);
+      assert.ok(cacheAdvisory.issues.some((i) => i.code === 'REQUIREMENTS_HIGH_TRAFFIC_NO_CACHE'));
+
+      bp.components[0].dependsOn = ['ghost_component'];
+      const badDep = validateBlueprint(bp);
+      assert.equal(badDep.valid, false);
+      assert.ok(badDep.errors.some((e) => e.code === 'STRUCTURAL_SCHEMA_VIOLATION'));
+    });
+
+    it('rejects replicas exceeding strategy maxReplicas in Capability Catalog', () => {
+      const bp = clone(sampleFixture);
+      bp.requirements.availability = 'single_instance';
+      bp.strategy = 'single_container';
+      bp.components[1].replicas = { min: 3, max: 4 };
+
+      const result = validateBlueprint(bp);
+      assert.equal(result.valid, false);
+      assert.ok(result.errors.some((e) => e.code === 'CATALOG_STRATEGY_REPLICA_EXCEEDS_MAX'));
+    });
   });
 
   describe('Compatibility & Generator Plugin Hook', () => {

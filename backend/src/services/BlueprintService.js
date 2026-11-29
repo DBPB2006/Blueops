@@ -1,4 +1,5 @@
 const { BlueprintRevisionMetadataSchema } = require('@blueops/schema');
+const { createDefaultRegistry } = require('@blueops/generators');
 const { prisma } = require('../config/db');
 const ApiError = require('../utils/ApiError');
 const ValidationService = require('./ValidationService');
@@ -9,11 +10,17 @@ const LOCKED_OR_IMMUTABLE_DRAFT_FORK_STATUSES = new Set([
   'deployed'
 ]);
 
+const defaultGeneratorRegistry = createDefaultRegistry();
+
 function isPlainObject(val) {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
-function createBlueprintService({ db = prisma, validator = ValidationService } = {}) {
+function createBlueprintService({
+  db = prisma,
+  validator = ValidationService,
+  generatorRegistry = defaultGeneratorRegistry
+} = {}) {
   async function listVersions(projectId) {
     return db.blueprintVersion.findMany({
       where: { projectId },
@@ -137,7 +144,6 @@ function createBlueprintService({ db = prisma, validator = ValidationService } =
 
       const validation = validator.validate(existing.definition);
 
-      // Immutable states (approved/deployed) are never downgraded or rewritten
       if (existing.status === 'approved' || existing.status === 'deployed') {
         return { revision: existing, validation };
       }
@@ -181,7 +187,9 @@ function createBlueprintService({ db = prisma, validator = ValidationService } =
         );
       }
 
-      const validation = validator.validate(existing.definition);
+      const validation = validator.validate(existing.definition, {
+        generators: generatorRegistry.list()
+      });
       if (!validation.valid || validation.errorCount > 0) {
         throw new ApiError(
           422,
@@ -210,6 +218,27 @@ function createBlueprintService({ db = prisma, validator = ValidationService } =
         );
       }
 
+      const generated = generatorRegistry.generateAll(existing.definition);
+
+      await tx.generatedArtifact.deleteMany({
+        where: { blueprintVersionId: existing.id }
+      });
+
+      const artifactRecords = [];
+      for (const file of generated.files) {
+        const created = await tx.generatedArtifact.create({
+          data: {
+            blueprintVersionId: existing.id,
+            target: file.target,
+            path: file.path,
+            role: file.role,
+            content: file.content,
+            sha256: file.sha256
+          }
+        });
+        artifactRecords.push(created);
+      }
+
       const revision = await tx.blueprintVersion.update({
         where: { id: existing.id },
         data: {
@@ -220,7 +249,19 @@ function createBlueprintService({ db = prisma, validator = ValidationService } =
         }
       });
 
-      return { revision, validation };
+      return { revision, validation, artifacts: artifactRecords };
+    });
+  }
+
+  async function listArtifacts(projectId, version) {
+    const existing = await getVersion(projectId, version);
+    if (!existing) {
+      throw new ApiError(404, `Blueprint version ${version} not found for project ${projectId}`);
+    }
+
+    return db.generatedArtifact.findMany({
+      where: { blueprintVersionId: existing.id },
+      orderBy: [{ target: 'asc' }, { path: 'asc' }]
     });
   }
 
@@ -231,7 +272,8 @@ function createBlueprintService({ db = prisma, validator = ValidationService } =
     saveDraft,
     updateLayout,
     validateVersion,
-    approveVersion
+    approveVersion,
+    listArtifacts
   };
 }
 

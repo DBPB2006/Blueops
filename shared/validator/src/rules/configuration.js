@@ -65,8 +65,8 @@ function runConfigurationRules(blueprint) {
       }
     }
 
-    // 3. Postgres backup policy
-    if (comp.kind === 'postgres' && comp.config?.backup) {
+    // 3. Relational database backup policy (postgres / mysql)
+    if ((comp.kind === 'postgres' || comp.kind === 'mysql') && comp.config?.backup) {
       if (comp.config.backup.enabled === false) {
         const isCritical = securityTier === 'strict' || availabilityTier === 'survive_server_failure';
         issues.push(createIssue({
@@ -77,6 +77,20 @@ function runConfigurationRules(blueprint) {
           fix: {
             label: 'Enable 7-day automated backups',
             patch: { config: { backup: { enabled: true, retentionDays: 7 } } }
+          }
+        }));
+      } else if (
+        typeof comp.config.backup.retentionDays === 'number' &&
+        (comp.config.backup.retentionDays < 1 || comp.config.backup.retentionDays > 35)
+      ) {
+        issues.push(createIssue({
+          severity: SEVERITIES.ERROR,
+          code: 'CONFIG_INVALID_BACKUP_RETENTION',
+          message: `Database '${comp.id}' backup retentionDays (${comp.config.backup.retentionDays}) must be between 1 and 35 days for managed RDS.`,
+          target: { type: 'component', id: comp.id, field: 'config.backup.retentionDays' },
+          fix: {
+            label: 'Clamp retentionDays to 35',
+            patch: { config: { backup: { enabled: true, retentionDays: 35 } } }
           }
         }));
       }

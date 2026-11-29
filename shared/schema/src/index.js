@@ -11,6 +11,8 @@ const {
   StaticFrontendComponentSchema,
   BackgroundWorkerComponentSchema,
   PostgresComponentSchema,
+  MySqlComponentSchema,
+  MongoDbComponentSchema,
   RedisComponentSchema,
   QueueComponentSchema,
   StorageBucketComponentSchema,
@@ -52,6 +54,8 @@ const {
   ExecutionJobArtifactSchema,
   ExecutionJobStepSchema,
   ExecutionJobSchema,
+  PlanResourceChangeSchema,
+  PlanSummarySchema,
   isSafeRelativePath
 } = require('./jobs');
 
@@ -68,6 +72,8 @@ module.exports = {
   StaticFrontendComponentSchema,
   BackgroundWorkerComponentSchema,
   PostgresComponentSchema,
+  MySqlComponentSchema,
+  MongoDbComponentSchema,
   RedisComponentSchema,
   QueueComponentSchema,
   StorageBucketComponentSchema,
@@ -105,5 +111,7 @@ module.exports = {
   ExecutionJobArtifactSchema,
   ExecutionJobStepSchema,
   ExecutionJobSchema,
+  PlanResourceChangeSchema,
+  PlanSummarySchema,
   isSafeRelativePath
 };

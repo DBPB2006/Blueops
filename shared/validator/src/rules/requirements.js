@@ -76,14 +76,16 @@ function runRequirementsRules(blueprint) {
   // 3. High expected traffic advisory when database exists without a cache
   if (req.expectedUsers === 'high') {
     const hasApi = components.some((c) => c && c.kind === 'api_service');
-    const hasDb = components.some((c) => c && c.kind === 'postgres');
+    const hasDb = components.some(
+      (c) => c && (c.kind === 'postgres' || c.kind === 'mysql' || c.kind === 'mongodb')
+    );
     const hasCache = components.some((c) => c && c.kind === 'redis');
 
     if (hasApi && hasDb && !hasCache) {
       issues.push(createIssue({
         severity: SEVERITIES.INFO,
         code: 'REQUIREMENTS_HIGH_TRAFFIC_NO_CACHE',
-        message: "Expected users tier is 'high' with a relational database, but no Redis cache is configured.",
+        message: "Expected users tier is 'high' with a database component, but no Redis cache is configured.",
         target: { type: 'blueprint', id: blueprintId, field: 'components' }
       }));
     }

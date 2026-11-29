@@ -30,6 +30,31 @@ function createInMemoryBlueprintDb() {
     { id: 'proj_1', ownerId: 'user_alice', name: 'Storefront' }
   ];
   const blueprintVersions = [];
+  const generatedArtifacts = [];
+
+  const generatedArtifactDelegate = {
+    async deleteMany({ where }) {
+      for (let i = generatedArtifacts.length - 1; i >= 0; i--) {
+        if (generatedArtifacts[i].blueprintVersionId === where.blueprintVersionId) {
+          generatedArtifacts.splice(i, 1);
+        }
+      }
+    },
+    async create({ data }) {
+      const row = {
+        id: `art_${seq++}`,
+        ...clone(data),
+        createdAt: new Date()
+      };
+      generatedArtifacts.push(row);
+      return clone(row);
+    },
+    async findMany({ where }) {
+      return generatedArtifacts
+        .filter((a) => a.blueprintVersionId === where.blueprintVersionId && (!where.target || a.target === where.target))
+        .map(clone);
+    }
+  };
 
   const blueprintVersionDelegate = {
     async findMany({ where, orderBy, select }) {
@@ -105,14 +130,19 @@ function createInMemoryBlueprintDb() {
   return {
     projects,
     blueprintVersions,
+    generatedArtifacts,
     project: {
       async findUnique({ where }) {
         return projects.find((p) => p.id === where.id) || null;
       }
     },
     blueprintVersion: blueprintVersionDelegate,
+    generatedArtifact: generatedArtifactDelegate,
     async $transaction(fn) {
-      return fn({ blueprintVersion: blueprintVersionDelegate });
+      return fn({
+        blueprintVersion: blueprintVersionDelegate,
+        generatedArtifact: generatedArtifactDelegate
+      });
     }
   };
 }

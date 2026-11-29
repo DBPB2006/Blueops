@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { SafeRelativePathSchema } = require('./jobs');
 
 /**
  * Base Component Schema
@@ -38,6 +39,7 @@ const ApiServiceComponentSchema = BaseComponentSchema.extend({
   replicas: ReplicasSchema,
   config: z.object({
     runtime: z.string().min(1, 'Runtime is required'),
+    rootDir: SafeRelativePathSchema.optional(),
     port: z.number().int().min(1).max(65535, 'Port must be between 1 and 65535'),
     healthPath: z.string().startsWith('/', 'Health path must start with /'),
     buildCommand: z.string().optional(),
@@ -54,6 +56,7 @@ const StaticFrontendComponentSchema = BaseComponentSchema.extend({
   zone: z.literal('public'),
   config: z.object({
     runtime: z.literal('static'),
+    rootDir: SafeRelativePathSchema.optional(),
     buildCommand: z.string().min(1, 'Build command is required'),
     outputDir: z.string().min(1, 'Output directory is required'),
     envVars: z.array(z.string()).default([])
@@ -69,6 +72,7 @@ const BackgroundWorkerComponentSchema = BaseComponentSchema.extend({
   replicas: ReplicasSchema,
   config: z.object({
     runtime: z.string().min(1, 'Runtime is required'),
+    rootDir: SafeRelativePathSchema.optional(),
     startCommand: z.string().min(1, 'Start command is required'),
     buildCommand: z.string().optional(),
     envVars: z.array(z.string()).default([])
@@ -126,6 +130,35 @@ const StorageBucketComponentSchema = BaseComponentSchema.extend({
 });
 
 /**
+ * 8. MySQL Database
+ */
+const MySqlComponentSchema = BaseComponentSchema.extend({
+  kind: z.literal('mysql'),
+  zone: z.literal('private'),
+  config: z.object({
+    version: z.string().min(1, 'Database version is required'),
+    backup: z.object({
+      enabled: z.boolean(),
+      retentionDays: z.number().int().min(1, 'Retention days must be at least 1')
+    })
+  })
+});
+
+/**
+ * 9. MongoDB Database
+ */
+const MongoDbComponentSchema = BaseComponentSchema.extend({
+  kind: z.literal('mongodb'),
+  zone: z.literal('private'),
+  config: z.object({
+    version: z.string().min(1, 'Database version is required'),
+    persistence: z.object({
+      enabled: z.boolean()
+    })
+  })
+});
+
+/**
  * Discriminated Union of all component types
  */
 const ComponentSchema = z.discriminatedUnion('kind', [
@@ -133,6 +166,8 @@ const ComponentSchema = z.discriminatedUnion('kind', [
   StaticFrontendComponentSchema,
   BackgroundWorkerComponentSchema,
   PostgresComponentSchema,
+  MySqlComponentSchema,
+  MongoDbComponentSchema,
   RedisComponentSchema,
   QueueComponentSchema,
   StorageBucketComponentSchema
@@ -145,6 +180,8 @@ module.exports = {
   StaticFrontendComponentSchema,
   BackgroundWorkerComponentSchema,
   PostgresComponentSchema,
+  MySqlComponentSchema,
+  MongoDbComponentSchema,
   RedisComponentSchema,
   QueueComponentSchema,
   StorageBucketComponentSchema,

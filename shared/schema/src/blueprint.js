@@ -2,6 +2,7 @@ const { z } = require('zod');
 const { RequirementsSchema } = require('./requirements');
 const { ComponentSchema } = require('./components');
 const { ConnectionSchema } = require('./connections');
+const { ExecutionJobTargetSchema } = require('./jobs');
 
 /**
  * Blueprint Lifecycle Status
@@ -24,9 +25,11 @@ const BlueprintSchema = z.object({
   projectId: z.string().min(1, 'Project ID is required'),
   version: z.number().int().min(1, 'Version must be a positive integer'),
   name: z.string().min(1, 'Name cannot be empty').max(100, 'Name cannot exceed 100 characters'),
+  strategy: z.string().min(1, 'Strategy cannot be empty').optional(),
   requirements: RequirementsSchema,
   components: z.array(ComponentSchema).min(1, 'Blueprint must contain at least one component'),
-  connections: z.array(ConnectionSchema).default([])
+  connections: z.array(ConnectionSchema).default([]),
+  targets: z.array(ExecutionJobTargetSchema).min(1, 'At least one target is required when targets is specified').optional()
 }).superRefine((val, ctx) => {
   // Enforce unique component IDs structurally
   const seenComponentIds = new Set();

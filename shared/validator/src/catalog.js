@@ -2,11 +2,23 @@ const { createIssue, SEVERITIES } = require('./issues');
 
 /**
  * Deterministic Capability Catalog
- * Defines allowed deployment strategies and architectural constraints
- * for operational requirement tiers.
+ * Defines allowed deployment strategies, supported targets/components,
+ * and architectural constraints for operational requirement tiers.
  *
  * AI may only propose strategies permitted by this catalog.
  */
+
+const ALL_COMPONENT_KINDS = Object.freeze([
+  'static_frontend',
+  'api_service',
+  'background_worker',
+  'postgres',
+  'mysql',
+  'mongodb',
+  'redis',
+  'queue',
+  'storage_bucket'
+]);
 
 const CAPABILITY_CATALOG = Object.freeze({
   single_container: Object.freeze({
@@ -15,6 +27,8 @@ const CAPABILITY_CATALOG = Object.freeze({
     description: 'Single compute instance suited for low traffic and low budget without zero-downtime guarantees.',
     allowedAvailability: Object.freeze(['single_instance']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
+    supportedTargets: Object.freeze(['docker', 'terraform-aws']),
+    supportedComponentKinds: ALL_COMPONENT_KINDS,
     minReplicas: 1,
     maxReplicas: 2,
     requiresLoadBalancer: false
@@ -25,6 +39,8 @@ const CAPABILITY_CATALOG = Object.freeze({
     description: 'Static SPA served publicly backed by a containerized API service and private database.',
     allowedAvailability: Object.freeze(['single_instance', 'survive_server_failure']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
+    supportedTargets: Object.freeze(['docker', 'terraform-aws']),
+    supportedComponentKinds: ALL_COMPONENT_KINDS,
     minReplicas: 1,
     maxReplicas: 6,
     requiresLoadBalancer: false
@@ -35,6 +51,8 @@ const CAPABILITY_CATALOG = Object.freeze({
     description: 'Multi-replica containerized services behind an application load balancer with private data tier.',
     allowedAvailability: Object.freeze(['single_instance', 'survive_server_failure']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
+    supportedTargets: Object.freeze(['docker', 'terraform-aws']),
+    supportedComponentKinds: ALL_COMPONENT_KINDS,
     minReplicas: 2,
     maxReplicas: 10,
     requiresLoadBalancer: true
@@ -100,6 +118,68 @@ function validateStrategyAgainstCatalog(blueprint) {
         }
       } : {})
     }));
+  }
+
+  if (Array.isArray(blueprint.targets)) {
+    for (const target of blueprint.targets) {
+      if (!entry.supportedTargets.includes(target)) {
+        issues.push(createIssue({
+          severity: SEVERITIES.ERROR,
+          code: 'CATALOG_STRATEGY_TARGET_MISMATCH',
+          message: `Strategy '${entry.id}' does not support target '${target}'.`,
+          target: { type: 'blueprint', id: targetId, field: 'targets' }
+        }));
+      }
+    }
+  }
+
+  const components = Array.isArray(blueprint.components) ? blueprint.components : [];
+  for (const comp of components) {
+    if (!comp || !comp.id) continue;
+    if (!entry.supportedComponentKinds.includes(comp.kind)) {
+      issues.push(createIssue({
+        severity: SEVERITIES.ERROR,
+        code: 'CATALOG_STRATEGY_COMPONENT_MISMATCH',
+        message: `Strategy '${entry.id}' does not support component kind '${comp.kind}'.`,
+        target: { type: 'component', id: comp.id, field: 'kind' }
+      }));
+    }
+
+    if (comp.replicas && typeof comp.replicas.min === 'number' && typeof comp.replicas.max === 'number') {
+      if (comp.replicas.min > entry.maxReplicas) {
+        issues.push(createIssue({
+          severity: SEVERITIES.ERROR,
+          code: 'CATALOG_STRATEGY_REPLICA_EXCEEDS_MAX',
+          message: `Component '${comp.id}' requests min replicas = ${comp.replicas.min}, which exceeds '${entry.id}' limit (${entry.maxReplicas}).`,
+          target: { type: 'component', id: comp.id, field: 'replicas.min' }
+        }));
+      } else if (comp.replicas.max > entry.maxReplicas) {
+        issues.push(createIssue({
+          severity: SEVERITIES.WARNING,
+          code: 'CATALOG_STRATEGY_MAX_REPLICA_WARNING',
+          message: `Component '${comp.id}' max replicas (${comp.replicas.max}) exceeds recommended ceiling (${entry.maxReplicas}) for '${entry.id}'.`,
+          target: { type: 'component', id: comp.id, field: 'replicas.max' }
+        }));
+      }
+
+      if (comp.replicas.min < entry.minReplicas) {
+        issues.push(createIssue({
+          severity: req?.availability === 'survive_server_failure' ? SEVERITIES.ERROR : SEVERITIES.WARNING,
+          code: 'CATALOG_STRATEGY_BELOW_MIN_REPLICAS',
+          message: `Strategy '${entry.id}' expects at least ${entry.minReplicas} replicas on '${comp.id}'.`,
+          target: { type: 'component', id: comp.id, field: 'replicas.min' },
+          fix: {
+            label: `Set min replicas to ${entry.minReplicas}`,
+            patch: {
+              replicas: {
+                min: entry.minReplicas,
+                max: Math.max(entry.minReplicas, comp.replicas.max)
+              }
+            }
+          }
+        }));
+      }
+    }
   }
 
   return issues;

@@ -128,8 +128,22 @@ function createBlueprintController({
 
     res.status(200).json({
       success: true,
-      message: `Blueprint v${version} approved and locked`,
+      message: `Blueprint v${version} approved, locked, and artifacts generated`,
       data: result
+    });
+  };
+
+  const getBlueprintArtifacts = async (req, res) => {
+    const { projectId, version: rawVersion } = req.params;
+    await assertProjectOwner(projectId, req.user.id);
+
+    const version = parseVersionParam(rawVersion);
+    const artifacts = await blueprintService.listArtifacts(projectId, version);
+
+    res.status(200).json({
+      success: true,
+      message: `Artifacts retrieved for Blueprint v${version}`,
+      data: artifacts
     });
   };
 
@@ -140,7 +154,8 @@ function createBlueprintController({
     saveDraftBlueprint,
     updateBlueprintLayout,
     validateBlueprintVersion,
-    approveBlueprintVersion
+    approveBlueprintVersion,
+    getBlueprintArtifacts
   };
 }
 

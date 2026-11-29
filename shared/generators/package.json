@@ -10,6 +10,9 @@
     "@blueops/schema": "*",
     "@blueops/graph": "*"
   },
+  "devDependencies": {
+    "@blueops/validator": "*"
+  },
   "author": "DB Prem Bhuvan / Sruthi / Pradeep",
   "license": "ISC"
 }
