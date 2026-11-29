@@ -15,6 +15,7 @@ const { protect } = require('../middleware/authMiddleware');
 const router = express.Router();
 
 // Re-route into other resource routers
+router.use('/:projectId/blueprints', blueprintRouter);
 router.use('/:projectId/blueprint', blueprintRouter);
 
 router.route('/')

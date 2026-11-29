@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BlueprintStatus {
+  draft
+  validated
+  approved
+  deployed
+}
+
+enum ArtifactRole {
+  execute
+  deliver
+}
+
+enum ExecutionJobStatus {
+  pending
+  claimed
+  awaiting_confirmation
+  running
+  succeeded
+  failed
+  cancelled
+}
+
+model User {
+  id                 String             @id @default(uuid())
+  email              String             @unique
+  passwordHash       String             @map("password_hash")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  projects           Project[]
+  approvedBlueprints BlueprintVersion[] @relation("ApprovedByUser")
+
+  @@map("users")
+}
+
+model Project {
+  id                String             @id @default(uuid())
+  name              String
+  description       String?
+  repoUrl           String?            @map("repo_url")
+  ownerId           String             @map("owner_id")
+  owner             User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  analysisResults   AnalysisResult[]
+  blueprintVersions BlueprintVersion[]
+  executionJobs     ExecutionJob[]
+
+  @@index([ownerId])
+  @@map("projects")
+}
+
+model AnalysisResult {
+  id         String   @id @default(uuid())
+  projectId  String   @map("project_id")
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceType String   @map("source_type")
+  result     Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([projectId, createdAt])
+  @@map("analysis_results")
+}
+
+model BlueprintVersion {
+  id                String              @id @default(uuid())
+  projectId         String              @map("project_id")
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version           Int
+  status            BlueprintStatus     @default(draft)
+  definition        Json
+  layout            Json?
+  validationSummary Json?               @map("validation_summary")
+  approvedById      String?             @map("approved_by_id")
+  approvedBy        User?               @relation("ApprovedByUser", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt        DateTime?           @map("approved_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  artifacts         GeneratedArtifact[]
+  executionJobs     ExecutionJob[]
+
+  @@unique([projectId, version])
+  @@index([projectId, status])
+  @@map("blueprint_versions")
+}
+
+model GeneratedArtifact {
+  id                 String           @id @default(uuid())
+  blueprintVersionId String           @map("blueprint_version_id")
+  blueprintVersion   BlueprintVersion @relation(fields: [blueprintVersionId], references: [id], onDelete: Cascade)
+  target             String
+  path               String
+  role               ArtifactRole
+  content            String           @db.Text
+  sha256             String?
+  createdAt          DateTime         @default(now()) @map("created_at")
+
+  @@unique([blueprintVersionId, target, path])
+  @@map("generated_artifacts")
+}
+
+model ExecutionJob {
+  id                 String             @id @default(uuid())
+  projectId          String             @map("project_id")
+  project            Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  blueprintVersionId String             @map("blueprint_version_id")
+  blueprintVersion   BlueprintVersion   @relation(fields: [blueprintVersionId], references: [id], onDelete: Cascade)
+  target             String
+  status             ExecutionJobStatus @default(pending)
+  manifest           Json
+  planSummary        Json?              @map("plan_summary")
+  logs               String?            @db.Text
+  startedAt          DateTime?          @map("started_at")
+  finishedAt         DateTime?          @map("finished_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  @@index([projectId, createdAt])
+  @@index([blueprintVersionId])
+  @@map("execution_jobs")
+}

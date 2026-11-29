@@ -1,108 +1,158 @@
-const Project = require('../models/Project');
-const Blueprint = require('../models/Blueprint');
 const ApiError = require('../utils/ApiError');
+const { prisma } = require('../config/db');
 
-// @desc    Get all projects for current user
-// @route   GET /api/projects
-// @access  Private
-exports.getProjects = async (req, res, next) => {
-  const projects = await Project.find({ owner: req.user.id });
-  
-  res.status(200).json({
-    success: true,
-    message: 'Projects retrieved',
-    data: projects
-  });
-};
+function sanitizeProjectInput(body, { requireName = false } = {}) {
+  const data = {};
 
-// @desc    Get single project
-// @route   GET /api/projects/:id
-// @access  Private
-exports.getProject = async (req, res, next) => {
-  const project = await Project.findById(req.params.id);
-
-  if (!project) {
-    throw new ApiError(404, `Project not found with id of ${req.params.id}`);
+  if (body?.name !== undefined) {
+    if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+      throw new ApiError(400, 'Please provide a valid project name');
+    }
+    if (body.name.trim().length > 100) {
+      throw new ApiError(400, 'Project name cannot exceed 100 characters');
+    }
+    data.name = body.name.trim();
+  } else if (requireName) {
+    throw new ApiError(400, 'Please add a project name');
   }
 
-  // Make sure user is project owner
-  if (project.owner.toString() !== req.user.id) {
-    throw new ApiError(401, 'Not authorized to access this project');
+  if (body?.description !== undefined) {
+    if (body.description !== null && typeof body.description !== 'string') {
+      throw new ApiError(400, 'Description must be a string');
+    }
+    if (typeof body.description === 'string' && body.description.length > 500) {
+      throw new ApiError(400, 'Description cannot exceed 500 characters');
+    }
+    data.description = body.description === null ? null : body.description.trim();
   }
 
-  res.status(200).json({
-    success: true,
-    message: 'Project retrieved',
-    data: project
-  });
-};
-
-// @desc    Create new project
-// @route   POST /api/projects
-// @access  Private
-exports.createProject = async (req, res, next) => {
-  req.body.owner = req.user.id;
-
-  const project = await Project.create(req.body);
-
-  // Automatically create an empty blueprint for this project
-  await Blueprint.create({ projectId: project._id });
-
-  res.status(201).json({
-    success: true,
-    message: 'Project created',
-    data: project
-  });
-};
-
-// @desc    Update project
-// @route   PATCH /api/projects/:id
-// @access  Private
-exports.updateProject = async (req, res, next) => {
-  let project = await Project.findById(req.params.id);
-
-  if (!project) {
-    throw new ApiError(404, `Project not found with id of ${req.params.id}`);
+  if (body?.repoUrl !== undefined) {
+    if (body.repoUrl !== null && typeof body.repoUrl !== 'string') {
+      throw new ApiError(400, 'Repository URL must be a string');
+    }
+    data.repoUrl = body.repoUrl === null ? null : body.repoUrl.trim();
   }
 
-  if (project.owner.toString() !== req.user.id) {
-    throw new ApiError(401, 'Not authorized to update this project');
-  }
+  return data;
+}
 
-  project = await Project.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-    runValidators: true
-  });
+function createProjectController({ db = prisma } = {}) {
+  const getProjects = async (req, res) => {
+    const projects = await db.project.findMany({
+      where: { ownerId: req.user.id },
+      orderBy: { createdAt: 'desc' }
+    });
 
-  res.status(200).json({
-    success: true,
-    message: 'Project updated',
-    data: project
-  });
-};
+    res.status(200).json({
+      success: true,
+      message: 'Projects retrieved',
+      data: projects
+    });
+  };
 
-// @desc    Delete project
-// @route   DELETE /api/projects/:id
-// @access  Private
-exports.deleteProject = async (req, res, next) => {
-  const project = await Project.findById(req.params.id);
+  const getProject = async (req, res) => {
+    const project = await db.project.findUnique({
+      where: { id: req.params.id }
+    });
 
-  if (!project) {
-    throw new ApiError(404, `Project not found with id of ${req.params.id}`);
-  }
+    if (!project) {
+      throw new ApiError(404, `Project not found with id of ${req.params.id}`);
+    }
 
-  if (project.owner.toString() !== req.user.id) {
-    throw new ApiError(401, 'Not authorized to delete this project');
-  }
+    if (project.ownerId !== req.user.id) {
+      throw new ApiError(403, 'Not authorized to access this project');
+    }
 
-  // Delete associated blueprint first
-  await Blueprint.deleteOne({ projectId: project._id });
-  
-  await project.deleteOne();
+    res.status(200).json({
+      success: true,
+      message: 'Project retrieved',
+      data: project
+    });
+  };
 
-  res.status(200).json({
-    success: true,
-    message: 'Project deleted',
-    data: {}
-  });
+  const createProject = async (req, res) => {
+    const fields = sanitizeProjectInput(req.body, { requireName: true });
+
+    const project = await db.project.create({
+      data: {
+        ...fields,
+        ownerId: req.user.id
+      }
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Project created',
+      data: project
+    });
+  };
+
+  const updateProject = async (req, res) => {
+    const existing = await db.project.findUnique({
+      where: { id: req.params.id }
+    });
+
+    if (!existing) {
+      throw new ApiError(404, `Project not found with id of ${req.params.id}`);
+    }
+
+    if (existing.ownerId !== req.user.id) {
+      throw new ApiError(403, 'Not authorized to update this project');
+    }
+
+    const fields = sanitizeProjectInput(req.body, { requireName: false });
+    if (Object.keys(fields).length === 0) {
+      throw new ApiError(400, 'No valid project fields provided to update');
+    }
+
+    const updated = await db.project.update({
+      where: { id: existing.id },
+      data: fields
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Project updated',
+      data: updated
+    });
+  };
+
+  const deleteProject = async (req, res) => {
+    const existing = await db.project.findUnique({
+      where: { id: req.params.id }
+    });
+
+    if (!existing) {
+      throw new ApiError(404, `Project not found with id of ${req.params.id}`);
+    }
+
+    if (existing.ownerId !== req.user.id) {
+      throw new ApiError(403, 'Not authorized to delete this project');
+    }
+
+    await db.project.delete({
+      where: { id: existing.id }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Project deleted',
+      data: {}
+    });
+  };
+
+  return {
+    getProjects,
+    getProject,
+    createProject,
+    updateProject,
+    deleteProject
+  };
+}
+
+const defaultController = createProjectController();
+
+module.exports = {
+  ...defaultController,
+  createProjectController
 };

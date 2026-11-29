@@ -30,6 +30,31 @@ const {
   SecurityTierSchema
 } = require('./requirements');
 
+const {
+  ConfidenceSchema,
+  EvidenceSchema,
+  AnalysisSourceSchema,
+  DetectedServiceRoleSchema,
+  PackageManagerSchema,
+  DetectedServiceSchema,
+  DetectedDependencyKindSchema,
+  DetectedDependencySchema,
+  AnalysisResultSchema
+} = require('./analysis');
+
+const {
+  RUNNER_COMMAND_ALLOWLIST,
+  RunnerActionSchema,
+  ExecutionJobStatusSchema,
+  ExecutionJobTargetSchema,
+  ArtifactRoleSchema,
+  SafeRelativePathSchema,
+  ExecutionJobArtifactSchema,
+  ExecutionJobStepSchema,
+  ExecutionJobSchema,
+  isSafeRelativePath
+} = require('./jobs');
+
 module.exports = {
   // Blueprint and Revision
   BlueprintSchema,
@@ -57,5 +82,28 @@ module.exports = {
   AvailabilityTierSchema,
   BudgetTierSchema,
   ExpectedUsersTierSchema,
-  SecurityTierSchema
+  SecurityTierSchema,
+
+  // Static Analysis Result
+  ConfidenceSchema,
+  EvidenceSchema,
+  AnalysisSourceSchema,
+  DetectedServiceRoleSchema,
+  PackageManagerSchema,
+  DetectedServiceSchema,
+  DetectedDependencyKindSchema,
+  DetectedDependencySchema,
+  AnalysisResultSchema,
+
+  // Execution Jobs & Runner Allowlist
+  RUNNER_COMMAND_ALLOWLIST,
+  RunnerActionSchema,
+  ExecutionJobStatusSchema,
+  ExecutionJobTargetSchema,
+  ArtifactRoleSchema,
+  SafeRelativePathSchema,
+  ExecutionJobArtifactSchema,
+  ExecutionJobStepSchema,
+  ExecutionJobSchema,
+  isSafeRelativePath
 };

@@ -1,31 +1,41 @@
 # Dependencies
-node_modules/
-*/node_modules/
+**/node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-BlueOps_Team_Guide.docx
-BlueOps_Project_Handbook.pdf
+*.log
+
 # Environment and Secrets
-.env
-.env.*
-!.env.example
-*/.env
-*/.env.*
-!*/.env.example
+**/.env
+**/.env.*
+!**/.env.example
 *.local
+*.pem
+*.key
 
 # Production Build Outputs
-dist/
-dist-ssr/
-build/
-*/dist/
-*/build/
+**/dist/
+**/dist-ssr/
+**/build/
+
+# Terraform & Runner Execution Artifacts
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+tfplan
+.blueops-runner/
+
+# Database & Local Uploads
+*.db
+*.sqlite
+*.zip
 
 # Operating System Files
-.DS_Store
+**/.DS_Store
 .DS_Store?
 ._*
 .Spotlight-V100
@@ -54,3 +64,10 @@ coverage/
 .turbo/
 tmp/
 temp/
+
+# Personal Docs & Local Tracking
+BlueOps_Team_Guide.docx
+BlueOps_Project_Handbook.pdf
+dbpb.md
+extracted_*.txt
+Screenshot*.png

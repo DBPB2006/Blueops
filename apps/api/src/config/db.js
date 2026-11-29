@@ -1,13 +1,33 @@
-const mongoose = require('mongoose');
+const { PrismaClient } = require('@prisma/client');
+
+const globalForPrisma = globalThis;
+
+const prisma =
+  globalForPrisma.__blueopsPrisma ||
+  new PrismaClient({
+    log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']
+  });
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.__blueopsPrisma = prisma;
+}
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    await prisma.$connect();
+    console.log('PostgreSQL Connected via Prisma');
   } catch (error) {
-    console.error(`Error: ${error.message}`);
+    console.error(`Database connection error: ${error.message}`);
     process.exit(1);
   }
 };
 
-module.exports = connectDB;
+const disconnectDB = async () => {
+  await prisma.$disconnect();
+};
+
+module.exports = {
+  prisma,
+  connectDB,
+  disconnectDB
+};

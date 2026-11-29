@@ -6,36 +6,30 @@ const notFound = (req, res, next) => {
 
 const errorHandler = (err, req, res, next) => {
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
-  let message = err.message;
+  let message = err.message || 'Internal server error';
+  const details = err.details || null;
 
-  // If ApiError is thrown with its own status code
   if (err.statusCode) {
     statusCode = err.statusCode;
-  }
-
-  // Mongoose bad ObjectId
-  if (err.name === 'CastError' && err.kind === 'ObjectId') {
-    message = `Resource not found`;
-    statusCode = 404;
-  }
-  
-  // Mongoose validation error
-  if (err.name === 'ValidationError') {
-    message = Object.values(err.errors).map(val => val.message).join(', ');
-    statusCode = 400;
-  }
-  
-  // Mongoose duplicate key
-  if (err.code === 11000) {
+  } else if (err.code === 'P2002') {
+    statusCode = 409;
     message = 'Duplicate field value entered';
+  } else if (err.code === 'P2025') {
+    statusCode = 404;
+    message = 'Resource not found';
+  } else if (err.code === 'P2003') {
     statusCode = 400;
+    message = 'Invalid relation reference';
+  } else if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Not authorized to access this route';
   }
 
   res.status(statusCode).json({
     success: false,
     message,
-    data: null,
-    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+    data: details,
+    stack: process.env.NODE_ENV === 'production' ? null : err.stack
   });
 };
 
