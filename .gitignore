@@ -79,6 +79,7 @@ Thumbs.db
 **/temp/
 
 # Personal Docs & Local Context (kept locally, excluded from Git)
+docs/
 BlueOps_Team_Guide.docx
 BlueOps_Project_Handbook.pdf
 PROJECT_CONTEXT.md
