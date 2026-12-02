@@ -1,7 +1,10 @@
 const express = require('express');
 const {
   listDeployments,
-  getDeployment
+  getDeployment,
+  issueRunnerToken,
+  confirmDeploymentJob,
+  cancelDeploymentJob
 } = require('../controllers/deploymentController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -11,5 +14,8 @@ router.use(protect);
 
 router.get('/', listDeployments);
 router.get('/:jobId', getDeployment);
+router.post('/:jobId/runner-token', issueRunnerToken);
+router.post('/:jobId/confirm', confirmDeploymentJob);
+router.post('/:jobId/cancel', cancelDeploymentJob);
 
 module.exports = router;

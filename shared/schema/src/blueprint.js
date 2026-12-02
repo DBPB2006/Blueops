@@ -61,7 +61,7 @@ const BlueprintSchema = z.object({
   //   - no duplicate target IDs within the array
   //   - no self-dependency
   //   - all referenced IDs must exist as component IDs in this blueprint
-  // Cycle detection is delegated to packages/graph (same pattern as connection endpoint checks).
+  // Cycle detection is delegated to shared/graph (same pattern as connection endpoint checks).
   val.components.forEach((comp, compIdx) => {
     const deps = comp.dependsOn || [];
     const seenDepIds = new Set();

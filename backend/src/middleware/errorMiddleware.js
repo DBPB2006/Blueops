@@ -9,8 +9,12 @@ const errorHandler = (err, req, res, next) => {
   let message = err.message || 'Internal server error';
   const details = err.details || null;
 
-  if (err.statusCode) {
-    statusCode = err.statusCode;
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    statusCode = 413;
+    const maxMb = Number(process.env.MAX_ZIP_UPLOAD_MB || 100);
+    message = `Archive exceeds the ${maxMb} MB upload limit. Exclude node_modules/ before zipping or provide a Git repository URL instead.`;
+  } else if (err.statusCode || err.status) {
+    statusCode = err.statusCode || err.status;
   } else if (err.code === 'P2002') {
     statusCode = 409;
     message = 'Duplicate field value entered';

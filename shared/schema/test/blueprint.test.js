@@ -270,7 +270,7 @@ describe('BlueprintSchema Contract Validation', () => {
     assert.ok(issue, 'Expected version consistency error');
   });
 
-  it('intentionally delegates connection endpoint existence check to packages/graph', () => {
+  it('intentionally delegates connection endpoint existence check to shared/graph', () => {
     // A connection whose 'to' target is not in components is structurally valid Zod syntax.
     // The schema does not duplicate graph validation (endpoint resolution / cycles).
     const blueprintWithDanglingEdge = {
@@ -282,7 +282,7 @@ describe('BlueprintSchema Contract Validation', () => {
           from: 'api',
           to: 'non_existent_target',
           purpose: 'reads_writes',
-          reason: 'Edge pointing to missing target (delegated to packages/graph)'
+          reason: 'Edge pointing to missing target (delegated to shared/graph)'
         }
       ]
     };

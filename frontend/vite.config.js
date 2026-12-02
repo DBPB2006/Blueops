@@ -10,4 +10,13 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
+  optimizeDeps: {
+    include: ['@blueops/schema', '@blueops/graph', '@blueops/validator', 'zod'],
+  },
+  build: {
+    commonjsOptions: {
+      include: [/shared\//, /node_modules/],
+      transformMixedEsModules: true,
+    },
+  },
 })

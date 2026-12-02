@@ -920,8 +920,29 @@ function renderOutputsTf(plan) {
       'output "alb_dns_name" {',
       '  value = aws_lb.main.dns_name',
       '}',
+      '',
+      'output "app_url" {',
+      '  value = "http://${aws_lb.main.dns_name}"',
+      '}',
       ''
     );
+  } else if (plan.httpServices.length === 1 && plan.httpServices[0].zone === 'public') {
+    const svc = plan.httpServices[0];
+    const port = getServicePort(svc);
+    lines.push(
+      'output "public_service_id" {',
+      `  value = ${hclString(svc.id)}`,
+      '}',
+      ''
+    );
+    if (port !== null) {
+      lines.push(
+        'output "public_service_port" {',
+        `  value = ${port}`,
+        '}',
+        ''
+      );
+    }
   }
 
   if (plan.computeServices.length > 0) {

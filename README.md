@@ -6,7 +6,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-v18+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![React Flow](https://img.shields.io/badge/React_Flow-@xyflow/react-FF0072)](https://reactflow.dev/)
-[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Terraform](https://img.shields.io/badge/IaC-Terraform_AWS-844FBA?logo=terraform&logoColor=white)](https://www.terraform.io/)
@@ -140,44 +140,51 @@ BlueOps introduces an architectural separation between a central **Control Plane
 
 ## 📐 The Deployment Blueprint Contract
 
-The **Deployment Blueprint** is the central schema contract declared in [`packages/schema`](file:///Users/dbprembhuvan/Desktop/blueops/packages/schema):
+The **Deployment Blueprint** is the central schema contract declared in [`shared/schema`](file:///Users/dbprembhuvan/Desktop/blueops/shared/schema):
 
 - **Logical Connections (`connections`)**: Directed communication pathways defining network relationships and security boundaries (`sends_requests`, `reads_writes`, `publishes_to`, `consumes_from`).
-- **Explicit Dependencies (`dependsOn`)**: An explicit list of prerequisite component IDs used to determine operational startup and deployment order via a dedicated DAG in [`packages/graph`](file:///Users/dbprembhuvan/Desktop/blueops/packages/graph).
+- **Explicit Dependencies (`dependsOn`)**: An explicit list of prerequisite component IDs used to determine operational startup and deployment order via a dedicated DAG in [`shared/graph`](file:///Users/dbprembhuvan/Desktop/blueops/shared/graph).
 
 ### Example Blueprint
 ```json
 {
   "version": 1,
-  "projectId": "proj-react-node-pg",
+  "projectId": "proj_storefront_prod",
+  "name": "Storefront Production Architecture",
   "strategy": "containers_behind_lb",
   "requirements": {
     "availability": "survive_server_failure",
-    "expectedUsers": 5000,
+    "expectedUsers": "moderate",
     "budget": "low",
-    "downtimeTolerance": "minutes"
+    "security": "strict"
   },
   "components": [
     {
       "id": "web",
-      "kind": "frontend",
-      "label": "React Frontend",
+      "kind": "static_frontend",
+      "label": "Web Storefront",
       "zone": "public",
-      "replicas": { "min": 2, "max": 4 },
+      "config": {
+        "runtime": "static",
+        "buildCommand": "npm run build",
+        "outputDir": "dist",
+        "envVars": ["VITE_API_URL"]
+      },
       "dependsOn": ["api"]
     },
     {
       "id": "api",
       "kind": "api_service",
-      "label": "Node.js REST API",
-      "zone": "private",
+      "label": "Backend API",
+      "zone": "public",
       "replicas": { "min": 2, "max": 4 },
-      "build": {
+      "config": {
         "runtime": "node20",
-        "buildCmd": "npm ci",
-        "startCmd": "node server.js",
         "port": 5000,
-        "healthPath": "/health"
+        "healthPath": "/health",
+        "buildCommand": "npm ci",
+        "startCommand": "node server.js",
+        "envVars": ["PORT", "NODE_ENV", "DATABASE_URL"]
       },
       "reason": "Two copies configured to survive single server failure",
       "dependsOn": ["db"]
@@ -187,13 +194,16 @@ The **Deployment Blueprint** is the central schema contract declared in [`packag
       "kind": "postgres",
       "label": "Primary Database",
       "zone": "private",
-      "backup": { "enabled": true, "days": 7 },
+      "config": {
+        "version": "15",
+        "backup": { "enabled": true, "retentionDays": 7 }
+      },
       "dependsOn": []
     }
   ],
   "connections": [
-    { "id": "conn-web-api", "from": "web", "to": "api", "purpose": "sends_requests" },
-    { "id": "conn-api-db", "from": "api", "to": "db", "purpose": "reads_writes" }
+    { "id": "conn_web_api", "from": "web", "to": "api", "purpose": "sends_requests" },
+    { "id": "conn_api_db", "from": "api", "to": "db", "purpose": "reads_writes" }
   ],
   "targets": ["docker", "terraform-aws"]
 }
@@ -207,18 +217,16 @@ BlueOps is organized as an `npm workspaces` monorepo:
 
 ```
 blueops/
-├── apps/
-│   ├── web/               # Frontend: React 19, React Flow, Tailwind CSS, Vite
-│   ├── api/               # Backend: Node.js Express API, PostgreSQL via Prisma, Auth, History
-│   └── runner/            # Execution Plane: Standalone Node.js CLI running locally
-│
-├── packages/
+├── frontend/              # Web Studio: React 19, React Flow, Tailwind CSS, Vite
+├── backend/               # Control Plane API: Express, PostgreSQL via Prisma, WebSockets
+├── runner/                # Execution Plane: Standalone Node.js CLI running locally
+├── shared/
 │   ├── schema/            # Canonical Zod contracts: Blueprint, Requirements, Jobs, Fixtures
 │   ├── graph/             # Directed graph engine: Cycle detection, topological sort, dependsOn
 │   ├── validator/         # Shared browser/server pre-flight validation rules & issue format
 │   └── generators/        # Deterministic IaC code generators: Docker & Terraform for AWS
-│
-├── docs/                  # Architecture notes and specifications
+├── docs/                  # Architecture notes and engineering reports
+├── docker-compose.yml     # Local PostgreSQL database service
 └── package.json           # Monorepo workspace configuration
 ```
 
@@ -231,7 +239,7 @@ blueops/
 - **Backend**: Node.js, Express
 - **Database**: PostgreSQL with Prisma ORM (Docker Compose for local containerized Postgres)
 - **Validation**: Zod (shared across browser and server)
-- **Graph Algorithms**: Pure JavaScript directed graph engine (Kahn's topological sort, Tarjan/DFS cycle detection)
+- **Graph Algorithms**: Pure JavaScript directed graph engine (Kahn's topological sort, DFS cycle detection)
 - **Infrastructure Targets**: Terraform on AWS (VPC, ECS/Fargate, RDS PostgreSQL, ALB)
 - **Containerization**: Docker & Docker Compose
 - **Execution Runner**: Node.js CLI with allowlisted command execution
@@ -241,7 +249,7 @@ blueops/
 ## 🚦 Getting Started
 
 ### 1. Prerequisites
-- **Node.js**: v18.0.0 or higher
+- **Node.js**: v18.11.0 or higher (v20+ LTS recommended)
 - **npm**: v9.0.0 or higher
 - **Docker & Docker Compose**: For local PostgreSQL and container workflows
 - **AWS CLI** *(Optional)*: Configured with credentials if testing deployments
@@ -256,61 +264,71 @@ npm install
 ```
 
 ### 3. Environment Setup
-Configure the API environment:
+Configure the backend API environment:
 
 ```bash
-cd apps/api
+cd backend
 cp .env.example .env
 ```
 
-Ensure your `.env` contains:
+Ensure `backend/.env` contains:
 ```env
 PORT=6700
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/blueops?schema=public"
-JWT_SECRET=your_super_secret_jwt_key
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/blueops?schema=public"
+JWT_SECRET=your_jwt_secret_key_here
 JWT_EXPIRES_IN=1d
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 ### 4. Database Setup (PostgreSQL)
-Start the local PostgreSQL container using Docker Compose:
+Start the local PostgreSQL container using Docker Compose and apply migrations from the repository root:
 
 ```bash
-docker compose up -d postgres
-npx prisma migrate dev --name init
+npm run db:up
+npm run db:generate
+npm run db:migrate
 ```
 
 ### 5. Running the Application
 From the repository root:
 
 ```bash
-# Start the Backend API (port 6700)
-npm run dev:api
+# Start the Backend API (builds runner bundle first, listens on port 6700)
+npm run dev:backend
 
 # Start the Frontend Web Studio (port 5173)
-npm run dev:web
+npm run dev:frontend
 
-# Run the Runner CLI
-node apps/runner/bin/blueops-runner.js --help
+# Build and inspect the standalone Runner CLI
+npm run build:runner
+node runner/bin/runner.js --help
 ```
 
 ---
 
 ## 🧪 Testing & Verification
 
-BlueOps includes test suites across its core packages:
+BlueOps includes test suites, linting, and builds across its workspaces:
 
 ```bash
 # Run all workspace test suites
 npm test
 
-# Run Schema contract tests
-npm test --workspace=@blueops/schema
+# Lint frontend code
+npm run lint
 
-# Run Graph algorithms & dependency sorting tests
-npm test --workspace=@blueops/graph
+# Build frontend & standalone runner CLI
+npm run build
 
-# Run Validator rules tests
-npm test --workspace=@blueops/validator
+# Run individual workspace tests
+npm run test:frontend
+npm run test:backend
+npm run test:runner
+npm run test:schema
+npm run test:graph
+npm run test:validator
+npm run test:generators
 ```
 
 ---

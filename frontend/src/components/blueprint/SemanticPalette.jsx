@@ -1,54 +1,80 @@
-import { useBlueprint } from '../../context/BlueprintContext';
-import { Database, Server, Monitor, Globe, HardDrive, Key, Webhook, Activity, Boxes, Calendar, Link } from 'lucide-react';
+import {
+  Layout,
+  Server,
+  Cog,
+  Database,
+  Zap,
+  Layers,
+  HardDrive,
+  Plus,
+} from 'lucide-react';
+import { COMPONENT_CATALOG } from '../../utils/blueprintMapper';
 
-const COMPONENTS = [
-  { type: 'frontend', label: 'Frontend App', icon: Globe },
-  { type: 'backend', label: 'Backend Service', icon: Server },
-  { type: 'api', label: 'API Gateway', icon: Webhook },
-  { type: 'database', label: 'Database', icon: Database },
-  { type: 'cache', label: 'Cache', icon: HardDrive },
-  { type: 'queue', label: 'Message Queue', icon: Activity },
-  { type: 'secret', label: 'Secret Store', icon: Key },
-  { type: 'monitoring', label: 'Monitoring', icon: Monitor },
-  { type: 'worker', label: 'Background Worker', icon: Boxes },
-  { type: 'volume', label: 'Persistent Volume', icon: HardDrive },
-  { type: 'external', label: 'External Service', icon: Link },
-  { type: 'scheduler', label: 'Task Scheduler', icon: Calendar },
-];
+const KIND_ICONS = {
+  static_frontend: Layout,
+  api_service: Server,
+  background_worker: Cog,
+  postgres: Database,
+  mysql: Database,
+  mongodb: Database,
+  redis: Zap,
+  queue: Layers,
+  storage_bucket: HardDrive,
+};
 
-function SemanticPalette() {
-  const { setDraggedNodeType } = useBlueprint();
-
-  const handleDragStart = (e, type) => {
-    e.dataTransfer.setData('application/blueops-node', type);
-    setDraggedNodeType(type);
+export default function SemanticPalette({ onAddComponent }) {
+  const onDragStart = (event, kind) => {
+    event.dataTransfer.setData('application/reactflow', kind);
+    event.dataTransfer.effectAllowed = 'move';
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-3">
-      <div className="text-xs uppercase tracking-widest font-bold mono text-enerblock-red mb-6 flex items-center gap-2">
-        <span className="w-4 h-px bg-enerblock-red"></span>
-        Application Tier
+    <div className="w-64 bg-white border-r border-enerblock-dark/15 flex flex-col shrink-0 h-full overflow-y-auto z-10 select-none">
+      <div className="p-4 border-b border-enerblock-dark/10">
+        <span className="mono text-[10px] uppercase tracking-widest text-neutral-400 block mb-1">
+          APP BUILDING BLOCKS
+        </span>
+        <h2 className="text-lg font-bold tracking-tight headline uppercase text-enerblock-dark">
+          Add App Part
+        </h2>
+        <p className="text-[11px] text-neutral-500 mt-1">
+          Click or drag onto the board.
+        </p>
       </div>
-      
-      {COMPONENTS.map((comp) => {
-        const Icon = comp.icon;
-        return (
-          <div
-            key={comp.type}
-            draggable
-            onDragStart={(e) => handleDragStart(e, comp.type)}
-            className="flex items-center gap-4 p-4 rounded-none bg-white border border-enerblock-dark/20 hover:bg-enerblock-dark hover:border-enerblock-dark hover:text-white cursor-grab active:cursor-grabbing transition-all duration-300 group shadow-sm hover:shadow-xl"
-          >
-            <div className="text-enerblock-red group-hover:text-white transition-colors duration-300">
-              <Icon size={20} strokeWidth={2} />
-            </div>
-            <span className="text-base font-bold tracking-tight headline group-hover:text-enerblock-red transition-colors">{comp.label}</span>
-          </div>
-        );
-      })}
+
+      <div className="p-3 space-y-2">
+        {COMPONENT_CATALOG.map((item) => {
+          const Icon = KIND_ICONS[item.kind] || Server;
+          return (
+            <button
+              key={item.kind}
+              type="button"
+              onClick={() => onAddComponent?.(item.kind)}
+              draggable
+              onDragStart={(e) => onDragStart(e, item.kind)}
+              className="w-full text-left flex items-start gap-2.5 p-2.5 bg-neutral-50/70 hover:bg-neutral-100 border border-neutral-200 hover:border-enerblock-dark transition-all cursor-grab active:cursor-grabbing group"
+            >
+              <div className="p-1.5 bg-white border border-neutral-200 text-enerblock-dark group-hover:border-enerblock-red group-hover:text-enerblock-red transition-colors shrink-0 mt-0.5">
+                <Icon className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-enerblock-dark truncate">
+                    {item.title}
+                  </span>
+                  <span className="mono text-[9px] uppercase px-1 py-0.5 bg-white border border-neutral-200 text-neutral-500 shrink-0">
+                    {item.defaultZone}
+                  </span>
+                </div>
+                <p className="text-[10px] text-neutral-500 leading-snug mt-0.5 line-clamp-2">
+                  {item.description}
+                </p>
+              </div>
+              <Plus className="w-3.5 h-3.5 text-neutral-300 group-hover:text-enerblock-dark shrink-0 mt-1" />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
-
-export default SemanticPalette;

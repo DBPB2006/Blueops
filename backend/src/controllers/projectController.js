@@ -30,7 +30,28 @@ function sanitizeProjectInput(body, { requireName = false } = {}) {
     if (body.repoUrl !== null && typeof body.repoUrl !== 'string') {
       throw new ApiError(400, 'Repository URL must be a string');
     }
-    data.repoUrl = body.repoUrl === null ? null : body.repoUrl.trim();
+    if (body.repoUrl === null) {
+      data.repoUrl = null;
+    } else {
+      const trimmedUrl = body.repoUrl.trim();
+      if (trimmedUrl.length === 0) {
+        data.repoUrl = null;
+      } else {
+        if (trimmedUrl.length > 500) {
+          throw new ApiError(400, 'Repository URL cannot exceed 500 characters');
+        }
+        let parsedUrl;
+        try {
+          parsedUrl = new URL(trimmedUrl);
+        } catch {
+          throw new ApiError(400, 'Repository URL must be a valid http or https URL');
+        }
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          throw new ApiError(400, 'Repository URL must use http or https protocol');
+        }
+        data.repoUrl = trimmedUrl;
+      }
+    }
   }
 
   return data;

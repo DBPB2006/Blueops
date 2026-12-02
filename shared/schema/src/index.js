@@ -56,6 +56,8 @@ const {
   ExecutionJobSchema,
   PlanResourceChangeSchema,
   PlanSummarySchema,
+  DeploymentEndpointSchema,
+  DeploymentOutputsSchema,
   isSafeRelativePath
 } = require('./jobs');
 
@@ -113,5 +115,7 @@ module.exports = {
   ExecutionJobSchema,
   PlanResourceChangeSchema,
   PlanSummarySchema,
+  DeploymentEndpointSchema,
+  DeploymentOutputsSchema,
   isSafeRelativePath
 };

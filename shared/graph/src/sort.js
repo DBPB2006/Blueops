@@ -4,7 +4,7 @@
  * Implements Kahn's algorithm with deterministic tie-breaking.
  * 
  * Edge Semantics and Directionality in BlueOps:
- * - In BlueOps, connections in `packages/schema` define directed relationships from `from`
+ * - In BlueOps, connections in `shared/schema` define directed relationships from `from`
  *   to `to` with a semantic `purpose` (e.g., sends_requests, reads_writes, consumes_from).
  * - Graph edges are directed: `from -> to`.
  * - 'forward' ordering (default): satisfies that for every connection `from -> to`, the source

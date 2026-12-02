@@ -260,6 +260,14 @@ describe('Backend Artifact Generation & ExecutionJob Flow (Step 3D)', () => {
     assert.equal(job.status, 'pending');
     assert.equal(ExecutionJobSchema.safeParse(job.manifest).success, true);
     assert.equal(job.manifest.steps.at(-1).requiresConfirmation, true);
+    assert.ok(
+      job.manifest.artifacts.some((a) => a.path === 'docker/Dockerfile.api'),
+      'terraform-aws ExecutionJob manifest must include referenced Dockerfiles'
+    );
+    assert.ok(
+      job.manifest.artifacts.some((a) => a.path === 'terraform/ecs.tf'),
+      'terraform-aws ExecutionJob manifest must include Terraform files'
+    );
 
     // 6. Deployment history & detail retrieval
     const listRes = createMockRes();
@@ -278,5 +286,25 @@ describe('Backend Artifact Generation & ExecutionJob Flow (Step 3D)', () => {
     }, detailRes);
     assert.equal(detailRes.statusCode, 200);
     assert.equal(detailRes.body.data.id, job.id);
+  });
+
+  it('persists referenced Dockerfiles when Blueprint specifies targets: [terraform-aws] only', async () => {
+    const db = createFullInMemoryDb();
+    const blueprintService = createBlueprintService({ db });
+    const deploymentService = createDeploymentService({ db });
+
+    const tfOnlyBp = clone(sampleFixture);
+    tfOnlyBp.targets = ['terraform-aws'];
+
+    await blueprintService.saveDraft('proj_1', { definition: tfOnlyBp });
+    const { artifacts } = await blueprintService.approveVersion('proj_1', 1, 'user_alice');
+
+    assert.ok(artifacts.some((a) => a.path === 'terraform/ecs.tf'));
+    assert.ok(artifacts.some((a) => a.path === 'docker/Dockerfile.api'));
+    assert.ok(artifacts.some((a) => a.path === 'docker/Dockerfile.web'));
+
+    const job = await deploymentService.createExecutionJob('proj_1', 1, { target: 'terraform-aws' });
+    assert.ok(job.manifest.artifacts.some((a) => a.path === 'docker/Dockerfile.api'));
+    assert.ok(job.manifest.artifacts.some((a) => a.path === 'docker/Dockerfile.web'));
   });
 });

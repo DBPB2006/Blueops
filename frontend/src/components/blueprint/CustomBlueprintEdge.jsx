@@ -1,12 +1,15 @@
-import { getBezierPath, EdgeLabelRenderer, BaseEdge } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, getBezierPath } from '@xyflow/react';
 
 export default function CustomBlueprintEdge({
+  id,
   sourceX,
   sourceY,
   targetX,
   targetY,
   sourcePosition,
   targetPosition,
+  style = {},
+  markerEnd,
   data,
   selected,
 }) {
@@ -17,37 +20,23 @@ export default function CustomBlueprintEdge({
     targetX,
     targetY,
     targetPosition,
-    curvature: 0.5,
   });
+
+  const label = data?.purposeLabel || data?.connection?.purpose || 'Connects';
+  const hasError = Array.isArray(data?.issues) && data.issues.some((i) => i.severity === 'error');
 
   return (
     <>
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-enerblock-red)" />
-        </marker>
-        <marker id="arrow-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-enerblock-dark)" />
-        </marker>
-      </defs>
-
-      {/* Invisible thicker path for easier clicking */}
       <BaseEdge
+        id={id}
         path={edgePath}
-        style={{ strokeWidth: 20, stroke: 'transparent', cursor: 'pointer' }}
-      />
-      
-      {/* Visible Path */}
-      <BaseEdge
-        path={edgePath}
+        markerEnd={markerEnd}
         style={{
-          strokeWidth: selected ? 3 : 2,
-          stroke: selected ? 'var(--color-enerblock-dark)' : 'var(--color-enerblock-red)',
+          ...style,
+          stroke: hasError ? '#dc2626' : selected ? '#ff4d4d' : '#0f0f0f',
+          strokeWidth: selected || hasError ? 2.2 : 1.5,
         }}
-        markerEnd={selected ? "url(#arrow-selected)" : "url(#arrow)"}
-        className={selected ? "" : "opacity-80 hover:opacity-100 transition-opacity"}
       />
-      
       <EdgeLabelRenderer>
         <div
           style={{
@@ -57,10 +46,17 @@ export default function CustomBlueprintEdge({
           }}
           className="nodrag nopan"
         >
-          <div className={`text-[9px] uppercase tracking-widest font-bold mono px-2 py-0.5 rounded-full text-center border shadow-sm transition-colors cursor-pointer
-            ${selected ? 'bg-enerblock-dark text-white border-enerblock-dark' : 'bg-white text-enerblock-red border-enerblock-red hover:bg-enerblock-red hover:text-white'}`}>
-            {data?.type || 'Depends On'}
-          </div>
+          <span
+            className={`px-2 py-0.5 text-[10px] mono font-bold uppercase tracking-wider border shadow-sm cursor-pointer transition-colors ${
+              hasError
+                ? 'bg-red-50 text-red-700 border-red-400'
+                : selected
+                  ? 'bg-enerblock-dark text-white border-enerblock-dark'
+                  : 'bg-white text-neutral-700 border-neutral-300 hover:border-enerblock-dark'
+            }`}
+          >
+            {label}
+          </span>
         </div>
       </EdgeLabelRenderer>
     </>

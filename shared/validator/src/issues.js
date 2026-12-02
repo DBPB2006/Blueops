@@ -1,6 +1,6 @@
 /**
  * Canonical Validation Issue Format & Summarizer
- * Shared identically by browser Studio (apps/web) and server API (apps/api).
+ * Shared identically by browser Studio (frontend) and server API (backend).
  */
 
 const SEVERITIES = Object.freeze({

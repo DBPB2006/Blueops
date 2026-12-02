@@ -6,6 +6,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 *.log
+*.pid
+*.seed
+*.pid.lock
 
 # Environment and Secrets
 **/.env
@@ -19,20 +22,27 @@ lerna-debug.log*
 **/dist/
 **/dist-ssr/
 **/build/
+**/.vite/
 
 # Terraform & Runner Execution Artifacts
 **/.terraform/
+**/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
 tfplan
-.blueops-runner/
+*.tfplan
+*.tfplan.json
+**/.blueops-runner/
 
 # Database & Local Uploads
 *.db
+*.db-journal
 *.sqlite
+*.sqlite3
 *.zip
+**/uploads/
 
 # Operating System Files
 **/.DS_Store
@@ -55,20 +65,19 @@ Thumbs.db
 *.swp
 
 # Testing & Coverage
-coverage/
+**/coverage/
 *.lcov
-.nyc_output/
+**/.nyc_output/
 
 # Temporary and Cache Directories
-.cache/
-.turbo/
-tmp/
-temp/
+**/.cache/
+**/.turbo/
+**/.eslintcache
+**/*.tsbuildinfo
+**/tmp/
+**/temp/
 
-# Personal Docs & Local Tracking
+# Personal Docs & Local Context (kept locally, excluded from Git)
 BlueOps_Team_Guide.docx
 BlueOps_Project_Handbook.pdf
 PROJECT_CONTEXT.md
-dbpb.md
-extracted_*.txt
-Screenshot*.png

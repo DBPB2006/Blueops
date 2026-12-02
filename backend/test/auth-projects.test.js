@@ -205,5 +205,42 @@ describe('Project Controller (Prisma)', () => {
     assert.equal(updateRes.statusCode, 200);
     assert.equal(updateRes.body.data.name, 'Storefront v2');
     assert.equal(updateRes.body.data.ownerId, 'user_alice');
+
+    // Rejects unsafe or malformed repoUrl values
+    await assert.rejects(
+      () => projects.createProject({
+        user: alice,
+        body: { name: 'Bad Repo', repoUrl: 'javascript:alert(1)' }
+      }, createMockRes()),
+      (err) => err.statusCode === 400
+    );
+
+    await assert.rejects(
+      () => projects.updateProject({
+        user: alice,
+        params: { id: projectId },
+        body: { repoUrl: 'not a valid url' }
+      }, createMockRes()),
+      (err) => err.statusCode === 400
+    );
+
+    // Accepts valid https repoUrl and clears empty string to null
+    const validRepoRes = createMockRes();
+    await projects.updateProject({
+      user: alice,
+      params: { id: projectId },
+      body: { repoUrl: 'https://github.com/blueops/sample-app' }
+    }, validRepoRes);
+    assert.equal(validRepoRes.statusCode, 200);
+    assert.equal(validRepoRes.body.data.repoUrl, 'https://github.com/blueops/sample-app');
+
+    const clearRepoRes = createMockRes();
+    await projects.updateProject({
+      user: alice,
+      params: { id: projectId },
+      body: { repoUrl: '   ' }
+    }, clearRepoRes);
+    assert.equal(clearRepoRes.statusCode, 200);
+    assert.equal(clearRepoRes.body.data.repoUrl, null);
   });
 });

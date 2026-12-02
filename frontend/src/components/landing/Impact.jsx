@@ -1,27 +1,47 @@
+import { CheckCircle2, FileCode2, FolderGit2, Globe } from 'lucide-react';
 import Reveal from '../ui/Reveal';
 
 export default function Impact() {
+  const milestones = [
+    { icon: FolderGit2, label: '1. Connect Code', detail: 'Reads package files & structure safely' },
+    { icon: CheckCircle2, label: '2. Visual Plan', detail: 'Adjust connections with instant checks' },
+    { icon: FileCode2, label: '3. Setup Files', detail: 'Builds cloud & container files automatically' },
+    { icon: Globe, label: '4. Live Website', detail: 'Displays your live URL or IP when ready' },
+  ];
+
   return (
     <section className="py-16 md:py-20 px-6 lg:px-12 bg-enerblock-light border-b border-enerblock-dark/10">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 max-w-7xl mx-auto">
         <div className="lg:col-span-5">
           <Reveal>
             <h2 className="text-4xl md:text-5xl lg:text-7xl font-bold leading-none tracking-tighter mb-6 headline">
-              Understand<br />Your Application.
+              No DevOps<br />Experience Needed.
             </h2>
-            <div className="mt-16 border-t border-enerblock-dark/10 pt-8">
-              <img alt="Deployment Blueprint Graph" className="w-full object-cover rounded-none hover:scale-[1.02] transition-transform duration-700" src="https://lh3.googleusercontent.com/aida/AP1WRLuLv_RMlPqmS3w2whPfXsw7BSI24Va_hgXyaNkIfmp6ePJAWoePX16kECHWxothCm5dzfh6Bdkybip-K51NBdbVB3vlucC7cniyOxGFH6enRIoOU3w-URWCcr4z9gUK1Rjjwta_fM_TJVlo-5SUZenTIpF8i6YtIPWCMLHnYRwr87DNGP6SbVvL_6xvKaIu_qzihJSClhiZujC3PHFkMlZU2kKhU3tCsz7b0wH3HV_y8BH0gZTJPQHmJlv5"/>
-              <div className="flex justify-between text-xs uppercase tracking-widest mt-4 text-enerblock-dark/60 mono">
-                <span>Fig. 02</span>
-                <span>Deployment Blueprint</span>
-              </div>
+            <div className="mt-10 bg-white border border-enerblock-dark/20 p-5 space-y-3">
+              {milestones.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.label}
+                    className="flex items-center gap-3 p-3 bg-neutral-50 border border-neutral-200"
+                  >
+                    <Icon className="w-4 h-4 text-enerblock-red shrink-0" />
+                    <div className="min-w-0">
+                      <div className="mono text-xs font-bold uppercase text-enerblock-dark">
+                        {item.label}
+                      </div>
+                      <div className="text-xs text-neutral-600">{item.detail}</div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Reveal>
         </div>
         <div className="lg:col-span-7 lg:pl-12 flex flex-col justify-center">
           <Reveal delay={0.1}>
-            <p className="text-2xl font-medium leading-relaxed mb-12 max-w-2xl text-enerblock-dark">By analyzing your source code directly, we eliminate the manual work of writing configuration files and scripts.</p>
-            <p className="text-lg leading-relaxed text-enerblock-dark/80 max-w-xl">Our engine scans your repository to understand its structure, dependencies, and requirements. BlueOps then automatically generates a visual blueprint and all the Docker, Kubernetes, and Terraform files needed for production.</p>
+            <p className="text-2xl font-medium leading-relaxed mb-12 max-w-2xl text-enerblock-dark">BlueOps reads your project structure and builds the entire setup for you automatically.</p>
+            <p className="text-lg leading-relaxed text-enerblock-dark/80 max-w-xl">We detect your website, backend server, and database automatically, show you a clear visual map to adjust, and prepare everything needed to go live safely.</p>
           </Reveal>
         </div>
       </div>

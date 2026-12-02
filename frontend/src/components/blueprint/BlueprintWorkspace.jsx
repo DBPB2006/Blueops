@@ -1,99 +1,127 @@
-import { useRef, useCallback, useEffect, useState } from "react";
-import { ReactFlow, Background, useReactFlow, ReactFlowProvider } from '@xyflow/react';
+import { useRef, useMemo, useCallback, useEffect } from 'react';
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  useReactFlow,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useBlueprint } from '../../context/BlueprintContext';
-import { Globe, Save, Check, AlertCircle } from 'lucide-react';
 import CustomBlueprintNode from './CustomBlueprintNode';
 import CustomBlueprintEdge from './CustomBlueprintEdge';
-import { getBlueprint, updateBlueprint } from '../../services/api';
+import DynamicRegions from '../intelligence/DynamicRegions';
+import { blueprintToFlow } from '../../utils/blueprintMapper';
 
-const nodeTypes = {
-  frontend: CustomBlueprintNode,
-  backend: CustomBlueprintNode,
-  api: CustomBlueprintNode,
-  database: CustomBlueprintNode,
-  cache: CustomBlueprintNode,
-  queue: CustomBlueprintNode,
-  secret: CustomBlueprintNode,
-  monitoring: CustomBlueprintNode,
-  worker: CustomBlueprintNode,
-  volume: CustomBlueprintNode,
-  external: CustomBlueprintNode,
-  scheduler: CustomBlueprintNode,
-  customNode: CustomBlueprintNode,
-};
+const nodeTypes = { blueprintNode: CustomBlueprintNode };
+const edgeTypes = { blueprintEdge: CustomBlueprintEdge };
 
-const edgeTypes = {
-  customEdge: CustomBlueprintEdge,
-};
+export default function BlueprintWorkspace() {
+  const reactFlowWrapper = useRef(null);
+  const { screenToFlowPosition, setCenter, fitView } = useReactFlow();
 
-function BlueprintWorkspaceContent() {
-  const { 
-    nodes, 
-    edges, 
-    onNodesChange, 
-    onEdgesChange, 
-    addNode, 
-    addConnection,
-    draggedNodeType,
-    setDraggedNodeType,
+  const {
+    definition,
+    layout,
+    validation,
+    selectedNodeId,
+    selectedEdgeId,
     setSelectedNodeId,
-    setSelectedConnectionId,
-    setNodes,
-    setEdges
+    setSelectedEdgeId,
+    addComponent,
+    addConnection,
+    updateCanvasLayout,
+    registerFocusCallback,
   } = useBlueprint();
 
-  const reactFlowWrapper = useRef(null);
-  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
-  
-  const [saveStatus, setSaveStatus] = useState('');
-  
-  // For testing, mock a project ID if none is available
-  const projectId = localStorage.getItem('currentProjectId') || 'mock-project-id';
-
-  // HYDRATION
-  useEffect(() => {
-    let mounted = true;
-    const fetchBlueprint = async () => {
-      try {
-        const bp = await getBlueprint(projectId);
-        if (mounted && bp && bp.graph) {
-          if (bp.graph.nodes) setNodes(bp.graph.nodes);
-          if (bp.graph.edges) setEdges(bp.graph.edges);
-          if (bp.graph.viewport) setViewport(bp.graph.viewport);
-        }
-      } catch (err) {
-        console.error("Failed to load blueprint:", err);
-      }
+  const flowData = useMemo(() => {
+    const mapped = blueprintToFlow(definition, layout, validation);
+    return {
+      nodes: mapped.nodes.map((n) => ({ ...n, selected: n.id === selectedNodeId })),
+      edges: mapped.edges.map((e) => ({ ...e, selected: e.id === selectedEdgeId })),
+      viewport: mapped.viewport,
     };
-    fetchBlueprint();
-    return () => { mounted = false; };
-  }, [projectId, setNodes, setEdges, setViewport]);
+  }, [definition, layout, validation, selectedNodeId, selectedEdgeId]);
 
-  // AUTOSAVE
   useEffect(() => {
-    if (nodes.length === 0 && edges.length === 0) return;
-    
-    setSaveStatus('saving');
-    const timeoutId = setTimeout(async () => {
-      try {
-        await updateBlueprint(projectId, {
-          graph: { nodes, edges, viewport: getViewport() }
+    registerFocusCallback((nodeId) => {
+      const targetNode = flowData.nodes.find((n) => n.id === nodeId);
+      if (targetNode) {
+        setCenter(targetNode.position.x + 120, targetNode.position.y + 70, {
+          zoom: 1,
+          duration: 350,
         });
-        setSaveStatus('saved');
-        setTimeout(() => setSaveStatus(''), 2000);
-      } catch (err) {
-        console.error("Autosave failed:", err);
-        setSaveStatus('error');
       }
-    }, 1000);
+    });
+  }, [flowData.nodes, registerFocusCallback, setCenter]);
 
-    return () => clearTimeout(timeoutId);
-  }, [nodes, edges, getViewport, projectId]);
+  const onNodesChange = useCallback(
+    (changes) => {
+      let positionChanged = false;
+      const nextNodesLayout = { ...(layout?.nodes || {}) };
 
-  const onConnect = useCallback((params) => {
-    addConnection(params);
-  }, [addConnection]);
+      for (const change of changes) {
+        if (change.type === 'position' && change.position) {
+          positionChanged = true;
+          nextNodesLayout[change.id] = {
+            x: Math.round(change.position.x),
+            y: Math.round(change.position.y),
+          };
+        }
+      }
+
+      if (positionChanged) {
+        updateCanvasLayout({
+          nodes: nextNodesLayout,
+          viewport: layout?.viewport || { x: 0, y: 0, zoom: 0.9 },
+        });
+      }
+    },
+    [layout, updateCanvasLayout]
+  );
+
+  const onMoveEnd = useCallback(
+    (_event, nextViewport) => {
+      updateCanvasLayout({
+        nodes: layout?.nodes || {},
+        viewport: {
+          x: Math.round(nextViewport.x),
+          y: Math.round(nextViewport.y),
+          zoom: Number(nextViewport.zoom.toFixed(2)),
+        },
+      });
+    },
+    [layout, updateCanvasLayout]
+  );
+
+  const onConnect = useCallback(
+    (params) => {
+      if (params.source && params.target) {
+        addConnection({ source: params.source, target: params.target });
+      }
+    },
+    [addConnection]
+  );
+
+  const onNodeClick = useCallback(
+    (_event, node) => {
+      setSelectedEdgeId(null);
+      setSelectedNodeId(node.id);
+    },
+    [setSelectedEdgeId, setSelectedNodeId]
+  );
+
+  const onEdgeClick = useCallback(
+    (_event, edge) => {
+      setSelectedNodeId(null);
+      setSelectedEdgeId(edge.id);
+    },
+    [setSelectedEdgeId, setSelectedNodeId]
+  );
+
+  const onPaneClick = useCallback(() => {
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+  }, [setSelectedEdgeId, setSelectedNodeId]);
 
   const onDragOver = useCallback((event) => {
     event.preventDefault();
@@ -103,100 +131,57 @@ function BlueprintWorkspaceContent() {
   const onDrop = useCallback(
     (event) => {
       event.preventDefault();
-      
-      const type = event.dataTransfer.getData('application/blueops-node') || draggedNodeType;
-
-      if (!type) {
-        return;
-      }
+      const kind = event.dataTransfer.getData('application/reactflow');
+      if (!kind) return;
 
       const position = screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       });
-
-      // Shift position slightly to center drop
-      position.x -= 120;
-      position.y -= 40;
-
-      const newNode = {
-        id: `node-${Date.now()}`,
-        type: type, // use the actual type so React Flow and our properties inspector know what it is
-        position,
-        data: { name: `New ${type}` },
-      };
-
-      addNode(newNode);
-      setDraggedNodeType(null);
+      addComponent(kind, position);
     },
-    [screenToFlowPosition, draggedNodeType, setDraggedNodeType, addNode],
+    [addComponent, screenToFlowPosition]
   );
-  
-  const onSelectionChange = useCallback(({ nodes, edges }) => {
-     if (nodes.length > 0) {
-        setSelectedNodeId(nodes[0].id);
-        setSelectedConnectionId(null);
-     } else if (edges.length > 0) {
-        setSelectedConnectionId(edges[0].id);
-        setSelectedNodeId(null);
-     } else {
-        setSelectedNodeId(null);
-        setSelectedConnectionId(null);
-     }
-  }, [setSelectedNodeId, setSelectedConnectionId]);
 
   return (
-    <div className="absolute inset-0 w-full h-full bg-enerblock-light" ref={reactFlowWrapper}>
-      {/* Save Status Indicator */}
-      {saveStatus && (
-        <div className="absolute top-4 right-4 z-50 flex items-center gap-2 px-3 py-1.5 rounded bg-white shadow-sm border border-enerblock-dark/10 text-xs font-bold mono uppercase tracking-widest">
-          {saveStatus === 'saving' && <><Save size={14} className="text-enerblock-dark/50 animate-pulse" /><span className="text-enerblock-dark/70">Saving...</span></>}
-          {saveStatus === 'saved' && <><Check size={14} className="text-green-500" /><span className="text-green-600">Saved</span></>}
-          {saveStatus === 'error' && <><AlertCircle size={14} className="text-red-500" /><span className="text-red-600">Save Error</span></>}
-        </div>
-      )}
-
+    <div
+      ref={reactFlowWrapper}
+      style={{ width: '100%', height: '100%', minHeight: 360 }}
+      className="w-full h-full relative bg-drafting-table"
+    >
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        style={{ width: '100%', height: '100%' }}
+        nodes={flowData.nodes}
+        edges={flowData.edges}
         onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
         onConnect={onConnect}
-        onDrop={onDrop}
+        onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
+        onPaneClick={onPaneClick}
         onDragOver={onDragOver}
-        onSelectionChange={onSelectionChange}
+        onDrop={onDrop}
+        onMoveEnd={onMoveEnd}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        connectionMode="loose"
-        fitView={false}
-        snapToGrid
-        snapGrid={[16, 16]}
-        className="!bg-transparent"
-        proOptions={{ hideAttribution: true }}
-        defaultViewport={{ x: 0, y: 0, zoom: 1 }}
+        fitView
+        fitViewOptions={{ padding: 0.2 }}
+        className="w-full h-full"
+        defaultEdgeOptions={{
+          type: 'blueprintEdge',
+        }}
       >
-        {/* Clean, subtle, and modern dot grid */}
-        <Background variant="dots" gap={24} size={1.5} color="#0f0f0f" style={{ opacity: 0.15 }} />
+        <DynamicRegions />
+        <Background variant="dots" gap={22} size={1} color="#c5c5c5" />
+        <Controls className="!bg-white !border !border-enerblock-dark/20 !rounded-none !shadow-sm" />
       </ReactFlow>
 
-      {/* Empty State */}
-      {nodes.length === 0 && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none z-10">
-          <div className="w-24 h-24 mx-auto mb-6 border border-enerblock-dark/10 rounded-full flex items-center justify-center bg-white/50 backdrop-blur-sm shadow-xl">
-            <Globe className="text-enerblock-red opacity-80" size={32} strokeWidth={1.5} />
-          </div>
-          <h3 className="text-4xl md:text-5xl font-bold tracking-tighter headline text-enerblock-dark mb-4">Design your deployment.</h3>
-          <p className="text-sm uppercase tracking-widest font-bold mono text-enerblock-dark/60">Drag components from the semantic palette to begin</p>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={() => fitView({ padding: 0.2, duration: 300 })}
+        className="absolute top-3 right-3 z-10 bg-white/95 border border-enerblock-dark/20 px-2.5 py-1 mono text-[10px] font-bold uppercase text-enerblock-dark hover:bg-enerblock-dark hover:text-white transition-colors cursor-pointer"
+      >
+        Fit View
+      </button>
     </div>
-  );
-}
-
-export default function BlueprintWorkspace() {
-  return (
-    <ReactFlowProvider>
-      <BlueprintWorkspaceContent />
-    </ReactFlowProvider>
   );
 }

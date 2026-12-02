@@ -1,13 +1,22 @@
-import { useMemo } from "react";
+import { useMemo } from 'react';
 import { useNodes, useViewport } from '@xyflow/react';
 
-const PADDING = 80;
-const CORNER_RADIUS = 30;
+const PADDING = 56;
+const CORNER_RADIUS = 16;
 
-const regionDefinitions = {
-  Edge: { types: ['frontend'], color: 'rgba(15, 15, 15, 0.03)', stroke: 'rgba(15, 15, 15, 0.08)' },
-  Compute: { types: ['api', 'worker', 'default'], color: 'rgba(183, 22, 6, 0.03)', stroke: 'rgba(183, 22, 6, 0.1)' },
-  Data: { types: ['database', 'cache', 'queue'], color: 'rgba(0, 100, 255, 0.03)', stroke: 'rgba(0, 100, 255, 0.08)' }
+const ZONE_STYLES = {
+  public: {
+    label: 'PUBLIC (ACCESSIBLE ON THE INTERNET)',
+    color: 'rgba(15, 15, 15, 0.03)',
+    stroke: 'rgba(15, 15, 15, 0.16)',
+    text: 'rgba(15, 15, 15, 0.55)',
+  },
+  private: {
+    label: 'PRIVATE (INTERNAL ONLY)',
+    color: 'rgba(183, 22, 6, 0.03)',
+    stroke: 'rgba(255, 77, 77, 0.25)',
+    text: 'rgba(183, 22, 6, 0.7)',
+  },
 };
 
 export default function DynamicRegions() {
@@ -15,84 +24,74 @@ export default function DynamicRegions() {
   const { x, y, zoom } = useViewport();
 
   const regions = useMemo(() => {
-    const serviceNodes = nodes.filter(n => n.type === 'serviceNode' && !n.hidden);
-    
-    const calculatedRegions = [];
+    const blueprintNodes = nodes.filter((n) => n.type === 'blueprintNode' && !n.hidden);
+    const computed = [];
 
-    Object.entries(regionDefinitions).forEach(([name, def]) => {
-      const groupNodes = serviceNodes.filter(n => def.types.includes(n.data.type));
-      if (groupNodes.length === 0) return;
+    for (const [zoneKey, style] of Object.entries(ZONE_STYLES)) {
+      const groupNodes = blueprintNodes.filter(
+        (n) => (n.data?.component?.zone || 'private') === zoneKey
+      );
+      if (groupNodes.length === 0) continue;
 
-      // React Flow node width is typically ~280px, height varies but let's estimate ~160px for the bounding box
-      // If node width/height are available in measured, use them, otherwise use estimates
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
 
-      groupNodes.forEach(n => {
+      for (const n of groupNodes) {
         const nx = n.position.x;
         const ny = n.position.y;
-        const w = n.measured?.width || 280;
-        const h = n.measured?.height || 180;
-        
+        const w = n.measured?.width || 240;
+        const h = n.measured?.height || 140;
+
         if (nx < minX) minX = nx;
         if (ny < minY) minY = ny;
         if (nx + w > maxX) maxX = nx + w;
         if (ny + h > maxY) maxY = ny + h;
-      });
+      }
 
-      calculatedRegions.push({
-        id: name,
+      computed.push({
+        id: zoneKey,
         x: minX - PADDING,
         y: minY - PADDING,
-        width: (maxX - minX) + (PADDING * 2),
-        height: (maxY - minY) + (PADDING * 2),
-        color: def.color,
-        stroke: def.stroke,
-        label: name
+        width: maxX - minX + PADDING * 2,
+        height: maxY - minY + PADDING * 2,
+        ...style,
       });
-    });
+    }
 
-    return calculatedRegions;
+    return computed;
   }, [nodes]);
 
   return (
-    <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" style={{ width: '100%', height: '100%' }}>
-      <svg
-        className="w-full h-full"
-        style={{
-          transform: `translate(${x}px, ${y}px) scale(${zoom})`,
-          transformOrigin: '0 0',
-        }}
-      >
-        {/* Subtle abstract architectural lines representing sheets in the far background */}
-        <path d="M -2000 -1000 L 4000 -1000 L 4000 3000 L -2000 3000 Z" fill="transparent" />
-        
-        {regions.map(r => (
-          <g key={r.id} className="region-layer transition-all duration-700 ease-in-out">
-            {/* The soft region boundary */}
-            <rect
-              x={r.x}
-              y={r.y}
-              width={r.width}
-              height={r.height}
-              rx={CORNER_RADIUS}
-              fill={r.color}
-              stroke={r.stroke}
-              strokeWidth="2"
-              strokeDasharray="10 10"
-              className="transition-all duration-700 ease-in-out"
-            />
-            {/* Region Label */}
-            <text
-              x={r.x + 24}
-              y={r.y + 30}
-              fill={r.stroke}
-              className="text-[10px] font-bold uppercase tracking-widest"
-              style={{ fontFamily: '"JetBrains Mono", monospace' }}
-            >
-              {r.label} ZONE
-            </text>
-          </g>
-        ))}
+    <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden w-full h-full">
+      <svg className="w-full h-full overflow-visible">
+        <g transform={`translate(${x}, ${y}) scale(${zoom})`}>
+          {regions.map((r) => (
+            <g key={r.id} className="region-layer">
+              <rect
+                x={r.x}
+                y={r.y}
+                width={r.width}
+                height={r.height}
+                rx={CORNER_RADIUS}
+                fill={r.color}
+                stroke={r.stroke}
+                strokeWidth="1.5"
+                strokeDasharray="8 8"
+              />
+              <text
+                x={r.x + 18}
+                y={r.y + 24}
+                fill={r.text}
+                className="text-[10px] font-bold uppercase tracking-widest"
+                style={{ fontFamily: '"JetBrains Mono", monospace' }}
+              >
+                {r.label}
+              </text>
+            </g>
+          ))}
+        </g>
       </svg>
     </div>
   );

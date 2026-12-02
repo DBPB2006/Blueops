@@ -124,6 +124,12 @@ describe('@blueops/generators - Adaptive AWS Terraform Generator', () => {
     assert.match(secrets, /app_secret_mongodb_uri/);
     assert.match(secrets, /app_secret_jwt_secret/);
     assert.match(ecs, /name = "JWT_SECRET"/);
+
+    // Direct single-service outputs include service id and port for public IP lookup
+    const outputsTf = byPath.get('terraform/outputs.tf');
+    assert.match(outputsTf, /output "public_service_id"/);
+    assert.match(outputsTf, /output "public_service_port"/);
+    assert.match(outputsTf, /value = 5000/);
   });
 
   it('provisions private subnets + NAT Gateway + ElastiCache + SQS + S3 + MySQL RDS when Blueprint includes them', () => {
@@ -372,5 +378,10 @@ describe('@blueops/generators - Adaptive AWS Terraform Generator', () => {
     // AWS S3 & ElastiCache identifier limits use trimsuffix + bounded slugs without underscores
     assert.match(byPath.get('terraform/storage.tf'), /trimsuffix\(substr\(var\.project_name, 0, 18\), "-"\)\}-very-long-media-a-/);
     assert.match(byPath.get('terraform/elasticache.tf'), /trimsuffix\(substr\(var\.project_name, 0, 19\), "-"\)\}-very-long-redis-cac/);
+
+    // ALB output includes ready-to-open app_url
+    const outputsTf = byPath.get('terraform/outputs.tf');
+    assert.match(outputsTf, /output "alb_dns_name"/);
+    assert.match(outputsTf, /output "app_url"/);
   });
 });

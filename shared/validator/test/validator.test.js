@@ -303,7 +303,7 @@ describe('@blueops/validator - Isomorphic Pre-Flight Validation Engine', () => {
   });
 
   describe('Isomorphic Browser-Safety Check', () => {
-    it('contains zero Node-only built-in imports in packages/validator/src', () => {
+    it('contains zero Node-only built-in imports in shared/validator/src', () => {
       const srcDir = path.join(__dirname, '..', 'src');
       const files = [];
       function walk(dir) {

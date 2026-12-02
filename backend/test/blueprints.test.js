@@ -260,6 +260,40 @@ describe('BlueprintService - Immutable Versioning & Server Approval Gate', () =>
     assert.deepEqual(updated.layout.nodes.web, { x: 300, y: 400 });
     assert.equal(updated.definition.components.length, sampleFixture.components.length);
   });
+
+  it('rejects layout mutation on approved blueprint versions (409)', async () => {
+    const db = createInMemoryBlueprintDb();
+    const service = createBlueprintService({ db });
+
+    await service.saveDraft('proj_1', { definition: sampleFixture });
+    await service.approveVersion('proj_1', 1, 'user_alice');
+
+    await assert.rejects(
+      () => service.updateLayout('proj_1', 1, { nodes: { web: { x: 1, y: 2 } } }),
+      (err) => err.statusCode === 409
+    );
+  });
+
+  it('requires warning acknowledgement before approving a blueprint with warnings', async () => {
+    const db = createInMemoryBlueprintDb();
+    const service = createBlueprintService({ db });
+
+    const bpWithWarning = clone(sampleFixture);
+    // Low budget with min replicas = 3 triggers a requirements warning (not an error)
+    bpWithWarning.components[1].replicas = { min: 3, max: 4 };
+
+    await service.saveDraft('proj_1', { definition: bpWithWarning });
+
+    await assert.rejects(
+      () => service.approveVersion('proj_1', 1, 'user_alice'),
+      (err) => err.statusCode === 422 && err.details?.warningCount > 0
+    );
+
+    const { revision } = await service.approveVersion('proj_1', 1, 'user_alice', {
+      acknowledgeWarnings: true
+    });
+    assert.equal(revision.status, 'approved');
+  });
 });
 
 describe('BlueprintController - Ownership & HTTP Validation', () => {
@@ -315,5 +349,15 @@ describe('BlueprintController - Ownership & HTTP Validation', () => {
     }, listRes);
     assert.equal(listRes.statusCode, 200);
     assert.equal(listRes.body.data.length, 1);
+
+    // Rejects explicit { layout: null } cleanly with 400
+    await assert.rejects(
+      () => controller.updateBlueprintLayout({
+        user: alice,
+        params: { projectId: 'proj_1', version: '1' },
+        body: { layout: null }
+      }, createMockRes()),
+      (err) => err.statusCode === 400
+    );
   });
 });

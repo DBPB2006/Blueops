@@ -10,6 +10,7 @@ const {
 // Include other resource routers
 const blueprintRouter = require('./blueprintRoutes');
 const deploymentRouter = require('./deploymentRoutes');
+const analysisRouter = require('./analysisRoutes');
 
 const { protect } = require('../middleware/authMiddleware');
 
@@ -28,5 +29,7 @@ router.route('/:id')
   .get(protect, getProject)
   .patch(protect, updateProject)
   .delete(protect, deleteProject);
+
+router.use('/:projectId', analysisRouter);
 
 module.exports = router;

@@ -1,137 +1,216 @@
+import { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { Database, Server, Globe, HardDrive, Key, Webhook, Activity, Monitor, Boxes, Calendar, Link } from 'lucide-react';
+import {
+  Layout,
+  Server,
+  Cog,
+  Database,
+  Zap,
+  Layers,
+  HardDrive,
+  AlertCircle,
+  AlertTriangle,
+} from 'lucide-react';
 
-const ICONS = {
-  frontend: Globe,
-  backend: Server,
-  api: Webhook,
-  database: Database,
-  cache: HardDrive,
-  queue: Activity,
-  secret: Key,
-  monitoring: Monitor,
-  worker: Boxes,
-  volume: HardDrive,
-  external: Link,
-  scheduler: Calendar,
+const KIND_ICONS = {
+  static_frontend: Layout,
+  api_service: Server,
+  background_worker: Cog,
+  postgres: Database,
+  mysql: Database,
+  mongodb: Database,
+  redis: Zap,
+  queue: Layers,
+  storage_bucket: HardDrive,
 };
 
-export default function CustomBlueprintNode({ data, selected, type }) {
-  // Use the React Flow type directly, which corresponds to our DSML types
-  const nodeType = type;
-  const Icon = ICONS[nodeType] || Server;
+const KIND_LABELS = {
+  static_frontend: 'Web App',
+  api_service: 'App Server',
+  background_worker: 'Worker',
+  postgres: 'PostgreSQL',
+  mysql: 'MySQL',
+  mongodb: 'MongoDB',
+  redis: 'Redis Cache',
+  queue: 'Queue',
+  storage_bucket: 'File Storage',
+};
 
-  const renderShape = () => {
-    switch (nodeType) {
-      case 'database':
-      case 'cache':
-      case 'volume':
-        return (
-          <div className="flex flex-col drop-shadow-md">
-             <div className={`h-6 rounded-[50%] border-b -mb-3 z-10 border-2 border-b-0 ${selected ? 'bg-enerblock-red text-white border-enerblock-dark/20' : 'bg-white text-enerblock-dark border-enerblock-dark/20'}`}></div>
-             <div className={`p-5 pt-6 pb-6 text-center border-2 border-t-0 border-b-0 ${selected ? 'bg-enerblock-red text-white border-enerblock-dark/20' : 'bg-white text-enerblock-dark border-enerblock-dark/20'}`}>
-                <Icon size={24} strokeWidth={2} className="mx-auto mb-2 opacity-90" />
-                <div className="text-sm font-bold truncate headline tracking-tight">{data.name}</div>
-                <div className="text-[10px] uppercase tracking-widest mono opacity-70 mt-1">{data.engine || nodeType}</div>
-             </div>
-             <div className={`h-6 rounded-[50%] -mt-3 z-10 border-2 border-t-0 ${selected ? 'bg-enerblock-red border-enerblock-dark/20' : 'bg-white border-enerblock-dark/20'}`}></div>
-          </div>
-        );
-      
-      case 'queue':
-        return (
-          <div className={`p-4 flex items-center justify-center flex-col h-[100px] rounded-full border-2 shadow-md ${selected ? 'bg-enerblock-red border-enerblock-red text-white' : 'bg-white border-enerblock-dark/20 text-enerblock-dark'}`}>
-             <Icon size={20} strokeWidth={2} className="mb-1" />
-             <div className="text-xs font-bold truncate headline w-24 text-center tracking-tight">{data.name}</div>
-          </div>
-        );
-        
-      case 'monitoring':
-      case 'secret':
-        return (
-           <div className="w-[160px] h-[160px] flex items-center justify-center relative shadow-md">
-             <div className={`absolute inset-2 rotate-45 border-2 transition-colors ${selected ? 'bg-enerblock-red border-enerblock-red' : 'bg-white border-enerblock-dark/20'}`}></div>
-             <div className={`relative z-10 text-center flex flex-col items-center ${selected ? 'text-white' : 'text-enerblock-dark'}`}>
-                <Icon size={24} strokeWidth={2} className="mb-2" />
-                <div className="text-sm font-bold truncate headline w-24 tracking-tight">{data.name}</div>
-             </div>
-           </div>
-        );
+function formatFriendlyRuntime(runtime) {
+  if (!runtime) return 'App';
+  if (runtime === 'static') return 'Static site';
+  if (runtime.startsWith('node')) return 'Node.js';
+  if (runtime.startsWith('python')) return 'Python';
+  return runtime;
+}
 
-      case 'external':
-        return (
-          <div className={`p-4 flex flex-col h-[90px] bg-enerblock-light/50 border-2 border-dashed ${selected ? 'border-enerblock-red shadow-inner' : 'border-enerblock-dark/40'}`}>
-            <div className="flex items-center gap-3">
-              <Icon size={18} strokeWidth={1.5} className={selected ? 'text-enerblock-red' : 'text-enerblock-dark/60'} />
-              <div className="text-base font-bold truncate headline text-enerblock-dark">{data.name}</div>
-            </div>
-            <div className="text-[10px] uppercase tracking-widest mono text-enerblock-dark/50 mt-auto">External Reference</div>
-          </div>
-        );
-        
-      case 'worker':
-      case 'scheduler':
-      case 'backend':
-      case 'frontend':
-      case 'api':
-      default:
-        return (
-          <div className={`p-4 flex flex-col h-[100px] bg-white border-2 shadow-md ${selected ? 'border-enerblock-red' : 'border-enerblock-dark/20'}`}>
-            <div className="flex items-center gap-3 mb-3">
-              <div className={`p-2 border border-enerblock-dark/10 ${selected ? 'bg-enerblock-red text-white border-transparent' : 'bg-enerblock-light text-enerblock-dark'} transition-colors duration-300`}>
-                <Icon size={18} strokeWidth={2} />
-              </div>
-              <div className="flex-1 overflow-hidden">
-                <div className="text-base font-bold truncate headline tracking-tight text-enerblock-dark">{data.name}</div>
-                <div className="text-[10px] uppercase tracking-widest mono text-enerblock-dark/50 mt-0.5">{nodeType}</div>
-              </div>
-            </div>
-            <div className="mt-auto pt-3 border-t border-enerblock-dark/10 flex justify-between items-center text-[10px] mono font-bold">
-               <span className="text-enerblock-dark/50 uppercase tracking-widest">{data.framework || 'runtime'}</span>
-               <span className="bg-enerblock-light text-enerblock-dark px-2 py-0.5 border border-enerblock-dark/10">
-                 rep: {data.replicas || '1'}
-               </span>
-            </div>
-          </div>
-        );
+function getDisplayTitle(comp) {
+  const label = String(comp?.label || '').trim();
+  const isGenericApi = /^(API\s*\(.*\)|Backend API)$/i.test(label);
+  const isGenericFe = /^(Frontend\s*\(.*\)|Web Frontend)$/i.test(label);
+  const isGenericWorker = /^(Worker\s*\(.*\)|Background Worker)$/i.test(label);
+
+  if ((isGenericApi || isGenericFe || isGenericWorker) && comp?.id) {
+    const cleanId = comp.id.trim();
+    if (!/^(api|frontend|web|worker|service)(-\d+)?$/i.test(cleanId)) {
+      return cleanId
+        .replace(/[-_]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
     }
-  };
+  }
+  return label || KIND_LABELS[comp?.kind] || comp?.id;
+}
 
-  const getWidth = () => {
-     if (nodeType === 'database' || nodeType === 'cache' || nodeType === 'queue' || nodeType === 'monitoring' || nodeType === 'secret') return 'w-[160px]';
-     return 'w-[240px]';
-  };
+const CustomBlueprintNode = ({ data, selected }) => {
+  const comp = data?.component;
+  const meta = data?.meta || {};
+  if (!comp) return null;
 
-  const heightAdjust = () => {
-    if (nodeType === 'monitoring' || nodeType === 'secret') return '-translate-y-6';
-    return '';
-  };
+  const Icon = KIND_ICONS[comp.kind] || Server;
+  const errorCount = data?.errorCount || 0;
+  const warningCount = data?.warningCount || 0;
+  const displayTitle = getDisplayTitle(comp);
+
+  const isDataTier =
+    comp.kind === 'postgres' ||
+    comp.kind === 'mysql' ||
+    comp.kind === 'mongodb' ||
+    comp.kind === 'redis' ||
+    comp.kind === 'storage_bucket';
+
+  const isQueue = comp.kind === 'queue';
+  const isFrontend = comp.kind === 'static_frontend';
+
+  let shapeClasses = 'rounded-none';
+  if (isDataTier) {
+    shapeClasses = 'rounded-t-2xl rounded-b-lg';
+  } else if (isQueue) {
+    shapeClasses = 'rounded-full';
+  } else if (isFrontend) {
+    shapeClasses = 'rounded-none border-t-4 border-t-enerblock-red';
+  }
+
+  let statusBorder = selected
+    ? 'border-enerblock-dark ring-2 ring-enerblock-dark/20 shadow-lg'
+    : 'border-enerblock-dark/25 hover:border-enerblock-dark/70';
+
+  if (errorCount > 0) {
+    statusBorder = selected
+      ? 'border-red-600 ring-2 ring-red-600/30 shadow-lg'
+      : 'border-red-500 ring-1 ring-red-500/30';
+  } else if (warningCount > 0) {
+    statusBorder = selected
+      ? 'border-amber-500 ring-2 ring-amber-500/30 shadow-lg'
+      : 'border-amber-400';
+  }
+
+  const primaryDetail =
+    comp.kind === 'api_service'
+      ? `${formatFriendlyRuntime(comp.config?.runtime)} • Port ${comp.config?.port || 3000}`
+      : comp.kind === 'static_frontend'
+        ? `Static site • ${comp.config?.outputDir || 'dist'}`
+        : comp.kind === 'background_worker'
+          ? `${formatFriendlyRuntime(comp.config?.runtime)} • Background tasks`
+          : comp.kind === 'queue'
+            ? `Keeps messages ${Math.round((comp.config?.retentionSeconds || 345600) / 3600)}h`
+            : comp.kind === 'storage_bucket'
+              ? comp.config?.publicAccess
+                ? 'Public files'
+                : 'Private files'
+              : comp.kind === 'redis'
+                ? comp.config?.persistence?.enabled
+                  ? 'Saved cache'
+                  : 'Fast in-memory cache'
+                : `Version ${comp.config?.version || 'latest'}`;
+
+  const replicaLabel = comp.replicas
+    ? comp.replicas.min === comp.replicas.max
+      ? `${comp.replicas.min}x`
+      : `${comp.replicas.min}–${comp.replicas.max}x`
+    : null;
 
   return (
     <div
-      className={`relative ${getWidth()} transition-all duration-300 overflow-visible ${heightAdjust()}
-        ${selected ? 'scale-105 z-20' : 'hover:scale-[1.02] z-10'}`}
+      className={`min-w-[235px] max-w-[265px] bg-white border transition-all duration-150 ${shapeClasses} ${statusBorder} px-4 py-3 text-enerblock-dark shadow-sm relative group`}
     >
-      <div className={`w-full h-full ${selected ? 'drop-shadow-2xl' : 'drop-shadow-xl'}`}>
-        {renderShape()}
-      </div>
-      
-      {/* Semantic Connection Points replacing default React Flow handles */}
-      <Handle 
-        type="target" 
-        position={Position.Left} 
-        id="left"
-        className={`!absolute !top-1/2 !-left-2 !w-4 !h-4 !rounded-none !border-2 !bg-white !-translate-y-1/2 !shadow-sm !transition-colors !cursor-crosshair !z-30 !min-w-0 !min-h-0 ${selected ? '!border-enerblock-red' : '!border-enerblock-dark/20'}`}
-        isConnectable={true}
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!w-2.5 !h-2.5 !bg-enerblock-dark !border !border-white group-hover:!bg-enerblock-red transition-colors"
       />
-      
-      <Handle 
-        type="source" 
-        position={Position.Right} 
-        id="right"
-        className={`!absolute !top-1/2 !-right-2 !w-4 !h-4 !rounded-none !border-2 !bg-white !-translate-y-1/2 !shadow-sm !transition-colors !cursor-crosshair !z-30 !min-w-0 !min-h-0 ${selected ? '!border-enerblock-red' : '!border-enerblock-dark/20'}`}
-        isConnectable={true}
+
+      {/* Top Metadata Row */}
+      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-neutral-100">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Icon className="w-3.5 h-3.5 text-enerblock-red shrink-0" />
+          <span className="mono text-[10px] font-bold uppercase tracking-wider text-neutral-500 truncate">
+            {KIND_LABELS[comp.kind] || meta.title || comp.kind}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <span
+            className={`mono text-[9px] font-bold uppercase px-1.5 py-0.5 ${
+              comp.zone === 'public'
+                ? 'bg-neutral-900 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-200'
+            }`}
+          >
+            {comp.zone}
+          </span>
+          {errorCount > 0 && (
+            <span
+              title={`${errorCount} validation error(s)`}
+              className="inline-flex items-center gap-0.5 bg-red-600 text-white px-1.5 py-0.5 text-[9px] mono font-bold"
+            >
+              <AlertCircle className="w-2.5 h-2.5" />
+              {errorCount}
+            </span>
+          )}
+          {errorCount === 0 && warningCount > 0 && (
+            <span
+              title={`${warningCount} warning(s)`}
+              className="inline-flex items-center gap-0.5 bg-amber-500 text-white px-1.5 py-0.5 text-[9px] mono font-bold"
+            >
+              <AlertTriangle className="w-2.5 h-2.5" />
+              {warningCount}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Main Title */}
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="font-bold text-sm leading-tight truncate">{displayTitle}</div>
+        {replicaLabel && (
+          <span className="mono text-[10px] font-bold px-1.5 py-0.5 bg-neutral-100 text-neutral-700 shrink-0">
+            {replicaLabel}
+          </span>
+        )}
+      </div>
+
+      {/* Technical Summary */}
+      <div className="mono text-[10px] text-neutral-500 mt-1 truncate">{primaryDetail}</div>
+
+      {/* Why it exists (Golden Rule #2) */}
+      {comp.reason && (
+        <p
+          title={comp.reason}
+          className="text-[11px] text-neutral-600 mt-2 pt-2 border-t border-neutral-100 leading-snug line-clamp-2"
+        >
+          {comp.reason}
+        </p>
+      )}
+
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!w-2.5 !h-2.5 !bg-enerblock-dark !border !border-white group-hover:!bg-enerblock-red transition-colors"
       />
     </div>
   );
-}
+};
+
+export default memo(CustomBlueprintNode);

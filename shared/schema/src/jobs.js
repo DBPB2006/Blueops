@@ -56,6 +56,10 @@ const RUNNER_COMMAND_ALLOWLIST = Object.freeze({
     binary: 'terraform',
     fixedArgs: Object.freeze(['destroy', '-input=false', '-no-color', '-auto-approve'])
   }),
+  terraform_output: Object.freeze({
+    binary: 'terraform',
+    fixedArgs: Object.freeze(['output', '-json'])
+  }),
   docker_build: Object.freeze({
     binary: 'docker',
     fixedArgs: Object.freeze(['build'])
@@ -86,6 +90,7 @@ const RunnerActionSchema = z.enum([
   'terraform_apply',
   'terraform_apply_target',
   'terraform_destroy',
+  'terraform_output',
   'docker_build',
   'docker_push',
   'docker_compose_up',
@@ -188,6 +193,22 @@ const PlanSummarySchema = z.object({
   hasDestructiveChanges: z.boolean().default(false)
 });
 
+const DeploymentEndpointSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).optional(),
+  url: z.string().min(1),
+  kind: z.string().optional()
+});
+
+const DeploymentOutputsSchema = z.object({
+  primaryUrl: z.string().min(1).optional(),
+  publicIp: z.string().min(1).optional(),
+  albDnsName: z.string().min(1).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  endpoints: z.array(DeploymentEndpointSchema).default([]),
+  note: z.string().optional()
+});
+
 module.exports = {
   RUNNER_COMMAND_ALLOWLIST,
   RunnerActionSchema,
@@ -200,5 +221,7 @@ module.exports = {
   ExecutionJobSchema,
   PlanResourceChangeSchema,
   PlanSummarySchema,
+  DeploymentEndpointSchema,
+  DeploymentOutputsSchema,
   isSafeRelativePath
 };

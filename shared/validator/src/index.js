@@ -33,7 +33,7 @@ function suppressShadowedSchemaErrors(issues) {
 
 /**
  * Validates a Blueprint purely and deterministically across all 6 rule categories.
- * Runs identically in both Node.js (apps/api) and browsers (apps/web).
+ * Runs identically in both Node.js (backend) and browsers (frontend).
  *
  * @param {object} blueprint
  * @param {object} [options]

@@ -12,7 +12,7 @@ const BaseComponentSchema = z.object({
   /**
    * Explicit deployment dependencies: component IDs that must be provisioned before this component.
    * Validated by BlueprintSchema.superRefine for uniqueness, self-reference, and existence.
-   * Cross-component existence is intentionally delegated to packages/graph (same pattern as connections).
+   * Cross-component existence is intentionally delegated to shared/graph (same pattern as connections).
    */
   dependsOn: z.array(
     z.string().regex(/^[a-z0-9_-]{1,32}$/, 'dependsOn entry must be a valid component ID')

@@ -93,7 +93,11 @@ function createBlueprintController({
     await assertProjectOwner(projectId, req.user.id);
 
     const version = parseVersionParam(rawVersion);
-    const layout = req.body?.layout ?? req.body;
+    const body = req.body;
+    const layout =
+      body && typeof body === 'object' && !Array.isArray(body) && Object.prototype.hasOwnProperty.call(body, 'layout')
+        ? body.layout
+        : body;
     const revision = await blueprintService.updateLayout(projectId, version, layout);
 
     res.status(200).json({
@@ -124,7 +128,10 @@ function createBlueprintController({
     await assertProjectOwner(projectId, req.user.id);
 
     const version = parseVersionParam(rawVersion);
-    const result = await blueprintService.approveVersion(projectId, version, req.user.id);
+    const acknowledgeWarnings = req.body?.acknowledgeWarnings === true;
+    const result = await blueprintService.approveVersion(projectId, version, req.user.id, {
+      acknowledgeWarnings
+    });
 
     res.status(200).json({
       success: true,

@@ -3,35 +3,35 @@ import Reveal from '../ui/Reveal';
 export default function ProcessSteps() {
   const steps = [
     {
-      num: "01",
-      title: "Upload Repository",
-      description: "Connect your GitHub, GitLab, or Bitbucket account to let BlueOps access your application source code."
+      num: '01',
+      title: 'Connect Your Code',
+      description: 'Paste a public GitHub link or upload a .zip folder of your app.',
     },
     {
-      num: "02",
-      title: "Analyze Application",
-      description: "Our engine scans your code to identify frameworks, languages, and required infrastructure components."
+      num: '02',
+      title: 'Smart Detection',
+      description: 'BlueOps safely scans your files—without running them—to find your frontend, server, and database.',
     },
     {
-      num: "03",
-      title: "Design Deployment",
-      description: "Review and refine the discovered service map to match your specific production requirements."
+      num: '03',
+      title: 'Set Your Goals',
+      description: 'Choose your expected traffic, budget, and reliability preferences in plain English.',
     },
     {
-      num: "04",
-      title: "Build Deployment Blueprint",
-      description: "Convert your design into a single source of truth that defines networking, security, and compute needs."
+      num: '04',
+      title: 'Review Visual Plan',
+      description: 'Adjust how your app parts connect on a simple visual board with instant health checks.',
     },
     {
-      num: "05",
-      title: "Generate DevOps Files",
-      description: "BlueOps writes the boilerplate for you—generating all the YAML and scripts needed to provision and run your app."
+      num: '05',
+      title: 'Automatic Setup Files',
+      description: 'Once you approve the plan, BlueOps builds all the behind-the-scenes cloud setup files for you.',
     },
     {
-      num: "06",
-      title: "Deploy Through Runner",
-      description: "Push to production instantly across any cloud or environment using the lightweight BlueOps Runner."
-    }
+      num: '06',
+      title: 'Launch & Get Your Link',
+      description: 'Run one command on your computer and open your live website link or IP right from the dashboard.',
+    },
   ];
 
   return (

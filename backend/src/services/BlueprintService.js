@@ -16,6 +16,42 @@ function isPlainObject(val) {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
+/**
+ * Ensures any auxiliary files referenced by execution steps (e.g., docker/Dockerfile.*
+ * referenced by terraform-aws docker_build steps) are included even if `targets`
+ * omitted `docker`.
+ */
+function collectSupplementalDockerFiles(generated, generatorRegistry, definition) {
+  const existingPaths = new Set(generated.files.map((f) => f.path));
+  const referencedDockerfiles = new Set();
+
+  for (const steps of Object.values(generated.stepsByTarget || {})) {
+    for (const step of steps) {
+      if (step?.action === 'docker_build' && typeof step.args?.dockerfile === 'string') {
+        if (!existingPaths.has(step.args.dockerfile)) {
+          referencedDockerfiles.add(step.args.dockerfile);
+        }
+      }
+    }
+  }
+
+  if (referencedDockerfiles.size === 0 || !generatorRegistry.has('docker')) {
+    return generated.files;
+  }
+
+  const dockerOutput = generatorRegistry.generateForTarget('docker', definition);
+  const supplemental = dockerOutput.files.filter(
+    (file) =>
+      !existingPaths.has(file.path) &&
+      (referencedDockerfiles.has(file.path) || file.path === 'docker/.dockerignore')
+  );
+
+  return [...generated.files, ...supplemental].sort((a, b) => {
+    const targetDiff = a.target.localeCompare(b.target);
+    return targetDiff !== 0 ? targetDiff : a.path.localeCompare(b.path);
+  });
+}
+
 function createBlueprintService({
   db = prisma,
   validator = ValidationService,
@@ -121,6 +157,13 @@ function createBlueprintService({
       throw new ApiError(404, `Blueprint version ${version} not found for project ${projectId}`);
     }
 
+    if (existing.status === 'approved' || existing.status === 'deployed') {
+      throw new ApiError(
+        409,
+        `Blueprint version ${version} is ${existing.status} and its layout cannot be modified`
+      );
+    }
+
     return db.blueprintVersion.update({
       where: { id: existing.id },
       data: { layout }
@@ -161,7 +204,7 @@ function createBlueprintService({
     });
   }
 
-  async function approveVersion(projectId, version, userId) {
+  async function approveVersion(projectId, version, userId, { acknowledgeWarnings = false } = {}) {
     if (!userId) {
       throw new ApiError(401, 'Authenticated user is required to approve a blueprint');
     }
@@ -198,6 +241,14 @@ function createBlueprintService({
         );
       }
 
+      if (validation.warningCount > 0 && !acknowledgeWarnings) {
+        throw new ApiError(
+          422,
+          'Blueprint has validation warnings that must be acknowledged before approval',
+          validation
+        );
+      }
+
       const approvedAt = new Date();
       const envelopeCheck = BlueprintRevisionMetadataSchema.safeParse({
         id: existing.id,
@@ -219,13 +270,18 @@ function createBlueprintService({
       }
 
       const generated = generatorRegistry.generateAll(existing.definition);
+      const filesToPersist = collectSupplementalDockerFiles(
+        generated,
+        generatorRegistry,
+        existing.definition
+      );
 
       await tx.generatedArtifact.deleteMany({
         where: { blueprintVersionId: existing.id }
       });
 
       const artifactRecords = [];
-      for (const file of generated.files) {
+      for (const file of filesToPersist) {
         const created = await tx.generatedArtifact.create({
           data: {
             blueprintVersionId: existing.id,

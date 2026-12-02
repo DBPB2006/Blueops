@@ -23,8 +23,8 @@ const ALL_COMPONENT_KINDS = Object.freeze([
 const CAPABILITY_CATALOG = Object.freeze({
   single_container: Object.freeze({
     id: 'single_container',
-    label: 'Single Container Service',
-    description: 'Single compute instance suited for low traffic and low budget without zero-downtime guarantees.',
+    label: 'Simple Single Server',
+    description: 'Runs your app on one server for the lowest cost. Best for small projects where brief restarts are okay.',
     allowedAvailability: Object.freeze(['single_instance']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
     supportedTargets: Object.freeze(['docker', 'terraform-aws']),
@@ -35,8 +35,8 @@ const CAPABILITY_CATALOG = Object.freeze({
   }),
   static_plus_api: Object.freeze({
     id: 'static_plus_api',
-    label: 'Static Frontend + Managed API',
-    description: 'Static SPA served publicly backed by a containerized API service and private database.',
+    label: 'Website + Backend Server',
+    description: 'Keeps your public website and backend server cleanly separated, with your database safely kept private.',
     allowedAvailability: Object.freeze(['single_instance', 'survive_server_failure']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
     supportedTargets: Object.freeze(['docker', 'terraform-aws']),
@@ -47,8 +47,8 @@ const CAPABILITY_CATALOG = Object.freeze({
   }),
   containers_behind_lb: Object.freeze({
     id: 'containers_behind_lb',
-    label: 'Redundant Containers Behind Load Balancer',
-    description: 'Multi-replica containerized services behind an application load balancer with private data tier.',
+    label: 'Always-Online Auto-Scaling',
+    description: 'Runs multiple backup copies behind a shared web address so your app stays online even if a server restarts.',
     allowedAvailability: Object.freeze(['single_instance', 'survive_server_failure']),
     allowedBudgets: Object.freeze(['low', 'moderate', 'unconstrained']),
     supportedTargets: Object.freeze(['docker', 'terraform-aws']),

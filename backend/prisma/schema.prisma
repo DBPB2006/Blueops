@@ -117,6 +117,9 @@ model ExecutionJob {
   status             ExecutionJobStatus @default(pending)
   manifest           Json
   planSummary        Json?              @map("plan_summary")
+  currentStep        String?            @map("current_step")
+  failedStep         String?            @map("failed_step")
+  errorMessage       String?            @map("error_message") @db.Text
   logs               String?            @db.Text
   startedAt          DateTime?          @map("started_at")
   finishedAt         DateTime?          @map("finished_at")
