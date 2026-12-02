@@ -9,6 +9,7 @@ lerna-debug.log*
 *.pid
 *.seed
 *.pid.lock
+docs/
 
 # Environment and Secrets
 **/.env
