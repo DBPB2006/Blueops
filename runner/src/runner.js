@@ -314,7 +314,12 @@ async function runExecutionJob({
         if (!firstUrl) {
           throw new Error('ECR repository URL not found in terraform.tfstate after tf_apply_ecr');
         }
-        stepContext.registryHost = firstUrl.split('/')[0];
+        const registryHost = firstUrl.split('/')[0];
+        stepContext.registryHost = registryHost;
+        const ecrRegionMatch = registryHost.match(/\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com$/i);
+        if (ecrRegionMatch) {
+          stepContext.awsRegion = ecrRegionMatch[1];
+        }
       }
 
       const result = await executeAllowlistedStep(step, {

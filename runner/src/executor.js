@@ -137,7 +137,7 @@ function buildAllowlistedCommand(step, { baseDir, context = {} } = {}) {
         throw new RunnerSecurityError('INVALID_IMAGE_TAG', `Unsafe or missing image tag '${imageTag}'`);
       }
 
-      args.push('-t', imageTag, '-f', dockerfileRel);
+      args.push('--platform', 'linux/amd64', '-t', imageTag, '-f', dockerfileRel);
 
       if (validStep.args.buildArgKeys) {
         const keys = String(validStep.args.buildArgKeys)

@@ -9,7 +9,7 @@ lerna-debug.log*
 *.pid
 *.seed
 *.pid.lock
-docs/
+
 
 # Environment and Secrets
 **/.env
@@ -83,3 +83,5 @@ docs/
 BlueOps_Team_Guide.docx
 BlueOps_Project_Handbook.pdf
 PROJECT_CONTEXT.md
+progress.pdf
+BlueOps_November_Progress_Report.pdf

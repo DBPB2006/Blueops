@@ -404,8 +404,10 @@ describe('End-to-End Runner Orchestration', () => {
       assert.equal(statusHistory.at(-1).status, 'succeeded');
       assert.ok(fs.existsSync(path.join(tmpDir, 'terraform', 'terraform.tfvars')));
 
-      // Verify docker_build used ECR URL and --build-arg VITE_API_URL
+      // Verify docker_build used linux/amd64 for Fargate, ECR URL, and --build-arg VITE_API_URL
       const buildCall = calls.find((c) => c.binary === 'docker' && c.args[0] === 'build');
+      assert.ok(buildCall.args.includes('--platform'));
+      assert.ok(buildCall.args.includes('linux/amd64'));
       assert.ok(buildCall.args.includes('123456789012.dkr.ecr.us-east-1.amazonaws.com/proj-api:latest'));
       assert.ok(buildCall.args.includes('VITE_API_URL=https://api.example.com'));
 
@@ -662,6 +664,113 @@ describe('End-to-End Runner Orchestration', () => {
         'http://localhost:8080',
         'http://localhost:5500'
       ]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses aws_region from existing terraform.tfvars and ECR registry host for aws_ecr_login', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blueops-runner-region-'));
+    try {
+      const tfDir = path.join(tmpDir, 'terraform');
+      fs.mkdirSync(tfDir, { recursive: true });
+      fs.writeFileSync(path.join(tfDir, 'terraform.tfvars.example'), 'aws_region = "us-east-1"\nproject_name = "demo"\n');
+      fs.writeFileSync(path.join(tfDir, 'terraform.tfvars'), 'aws_region = "ap-southeast-2"\nproject_name = "demo"\n');
+
+      const tfPrep = await prepareLocalTerraformVars({ repoDir: tmpDir, promptFn: null });
+      assert.equal(tfPrep.reusedExisting, true);
+      assert.equal(tfPrep.awsRegion, 'ap-southeast-2');
+
+      const mainTf = 'terraform {}';
+      const dockerfileApi = 'FROM node:20-alpine';
+      const tfvarsEx = 'aws_region = "us-east-1"\nproject_name = "demo"\n';
+      const manifest = {
+        schemaVersion: 1,
+        jobId: 'job-region-1',
+        projectId: 'proj-region',
+        blueprintVersionId: 'bv-region',
+        version: 1,
+        target: 'terraform-aws',
+        createdAt: new Date().toISOString(),
+        artifacts: [
+          { path: 'docker/Dockerfile.api', role: 'execute', sha256: sha256(dockerfileApi) },
+          { path: 'terraform/main.tf', role: 'execute', sha256: sha256(mainTf) },
+          { path: 'terraform/terraform.tfvars.example', role: 'deliver', sha256: sha256(tfvarsEx) }
+        ],
+        steps: [
+          { id: 'tf_init', action: 'terraform_init', workingDir: 'terraform', requiresConfirmation: false, args: {} },
+          { id: 'tf_plan', action: 'terraform_plan', workingDir: 'terraform', requiresConfirmation: false, args: {} },
+          { id: 'tf_show_plan', action: 'terraform_show_plan', workingDir: 'terraform', requiresConfirmation: false, args: {} },
+          { id: 'tf_apply_ecr', action: 'terraform_apply_target', workingDir: 'terraform', requiresConfirmation: true, args: { targets: 'aws_ecr_repository.api' } },
+          { id: 'aws_ecr_login', action: 'aws_ecr_login', workingDir: '.', requiresConfirmation: true, args: {} }
+        ]
+      };
+
+      const mockClient = {
+        async claimJob() {
+          return { manifest, manifestSignature: '' };
+        },
+        async getArtifacts() {
+          return [
+            { path: 'docker/Dockerfile.api', role: 'execute', sha256: sha256(dockerfileApi), content: dockerfileApi },
+            { path: 'terraform/main.tf', role: 'execute', sha256: sha256(mainTf), content: mainTf },
+            { path: 'terraform/terraform.tfvars.example', role: 'deliver', sha256: sha256(tfvarsEx), content: tfvarsEx }
+          ];
+        },
+        async connectWebSocket() {
+          return { sendLog() {}, async close() {} };
+        },
+        async submitPlan() {
+          return { status: 'awaiting_confirmation' };
+        },
+        async waitForConfirmation() {
+          return 'confirmed';
+        },
+        async updateStatus(payload) {
+          return { id: manifest.jobId, ...payload };
+        }
+      };
+
+      const { spawnImpl, calls } = createFakeSpawn(({ binary, args }) => {
+        if (binary === 'terraform' && args[0] === 'show') {
+          return { code: 0, stdout: JSON.stringify({ resource_changes: [] }) };
+        }
+        if (binary === 'terraform' && args[0] === 'apply') {
+          fs.writeFileSync(
+            path.join(tfDir, 'terraform.tfstate'),
+            JSON.stringify({
+              resources: [
+                {
+                  type: 'aws_ecr_repository',
+                  name: 'api',
+                  instances: [{ attributes: { repository_url: '314510965803.dkr.ecr.ap-southeast-2.amazonaws.com/demo-api' } }]
+                }
+              ]
+            })
+          );
+          return { code: 0, stdout: 'Apply complete!' };
+        }
+        if (binary === 'aws' && args[0] === 'ecr' && args[1] === 'get-login-password') {
+          return { code: 0, stdout: 'ecr-pass' };
+        }
+        return { code: 0, stdout: '' };
+      });
+
+      await runExecutionJob({
+        apiUrl: 'http://localhost:6700',
+        jobId: manifest.jobId,
+        token: 'tok',
+        repoDir: tmpDir,
+        autoConfirmLocal: true,
+        skipToolCheck: true,
+        clientImpl: mockClient,
+        spawnImpl,
+        logger: { log() {}, error() {} }
+      });
+
+      const ecrLoginCall = calls.find((c) => c.binary === 'aws' && c.args[0] === 'ecr');
+      assert.ok(ecrLoginCall);
+      assert.deepEqual(ecrLoginCall.args, ['ecr', 'get-login-password', '--region', 'ap-southeast-2']);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

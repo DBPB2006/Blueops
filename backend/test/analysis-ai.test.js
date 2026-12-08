@@ -487,6 +487,47 @@ describe('AiService - Strategies, Requirements & Validator-Gated Blueprint Propo
     assert.equal(fallbackRes.provider, 'heuristic');
     assert.equal(fallbackRes.validation.valid, true);
   });
+
+  it('strips third-party PaaS, serverless, and cloud jargon from AI strategy recommendations', async () => {
+    const mockProvider = {
+      async generateJson() {
+        return {
+          ok: true,
+          provider: 'gemini',
+          data: {
+            recommendedStrategyId: 'static_plus_api',
+            notesByStrategy: {
+              static_plus_api: {
+                summary:
+                  'Deploy the React frontend to a static hosting service (like S3/CloudFront or Vercel) and the Express backend to a managed container or serverless platform.',
+                pros: ['Easy Vercel previews', 'Separates frontend and backend cleanly'],
+                tradeoffs: ['CloudFront cache invalidation needed', 'Slightly more setup than one server']
+              }
+            }
+          }
+        };
+      }
+    };
+
+    const ai = createAiService({ provider: mockProvider });
+    const res = await ai.recommendStrategies({
+      analysisResult: sampleAnalysis,
+      requirements: {
+        availability: 'single_instance',
+        budget: 'low',
+        expectedUsers: 'low',
+        security: 'standard'
+      }
+    });
+
+    const staticPlusApi = res.strategies.find((s) => s.id === 'static_plus_api');
+    assert.ok(staticPlusApi);
+    assert.equal(staticPlusApi.recommended, true);
+    assert.doesNotMatch(staticPlusApi.description, /vercel|cloudfront|serverless|s3/i);
+    assert.match(staticPlusApi.description, /website and backend server/i);
+    assert.deepEqual(staticPlusApi.pros, ['Separates frontend and backend cleanly']);
+    assert.deepEqual(staticPlusApi.tradeoffs, ['Slightly more setup than one server']);
+  });
 });
 
 describe('AnalysisController - Ownership & End-to-End Proposal Persistence', () => {

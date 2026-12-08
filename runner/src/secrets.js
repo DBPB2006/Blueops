@@ -133,12 +133,22 @@ async function prepareLocalTerraformVars({
   const parsed = parseTfvarsExample(exampleContent);
   const localEnv = loadLocalEnvMap({ repoDir, envFile });
 
-  const awsRegion = awsRegionOverride || localEnv.AWS_REGION || processEnv.AWS_REGION || parsed.awsRegion || 'us-east-1';
-
-  // Preserve existing terraform.tfvars secrets if user already created it locally
+  // Preserve existing terraform.tfvars secrets if user already created it locally,
+  // while reading aws_region from terraform.tfvars so ECR/ECS CLI calls match Terraform's region.
   if (fs.existsSync(tfvarsPath)) {
+    const existingContent = fs.readFileSync(tfvarsPath, 'utf8');
+    const existingRegionMatch = existingContent.match(/^\s*aws_region\s*=\s*"([^"]+)"/m);
+    const awsRegion =
+      awsRegionOverride ||
+      (existingRegionMatch ? existingRegionMatch[1] : null) ||
+      localEnv.AWS_REGION ||
+      processEnv.AWS_REGION ||
+      parsed.awsRegion ||
+      'us-east-1';
     return { tfvarsPath, awsRegion, reusedExisting: true };
   }
+
+  const awsRegion = awsRegionOverride || localEnv.AWS_REGION || processEnv.AWS_REGION || parsed.awsRegion || 'us-east-1';
 
   const secretValues = await resolveKeyValues(parsed.appSecretKeys, {
     localEnv,

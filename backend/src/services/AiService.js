@@ -634,6 +634,13 @@ function buildDeterministicBlueprint({
   });
 }
 
+const DISALLOWED_STRATEGY_JARGON_REGEX =
+  /\b(vercel|netlify|heroku|railway|fly\.io|cloudflare\s+pages|serverless|aws\s+lambda|lambda|cloudfront|s3\/cloudfront|s3\s+bucket|ecs|fargate|eks|kubernetes|k8s|rds|elasticache|alb|vpc|render\.com|(?:on|like|via|to|or)\s+render)\b/i;
+
+function containsDisallowedStrategyJargon(text) {
+  return typeof text === 'string' && DISALLOWED_STRATEGY_JARGON_REGEX.test(text);
+}
+
 function createAiService({
   provider = createGeminiProvider(),
   validator = ValidationService
@@ -647,11 +654,18 @@ function createAiService({
     const fallback = buildHeuristicStrategies(analysisResult, requirements);
 
     const aiResult = await provider.generateJson(
-      'You are BlueOps Architecture Advisor. Given a static AnalysisResult and allowed strategies from CAPABILITY_CATALOG, return JSON { "recommendedStrategyId": string, "notesByStrategy": { [id]: { "summary": string, "pros": string[], "tradeoffs": string[] } } }. Only reference strategy IDs from allowedStrategies.',
+      'You are BlueOps Architecture Advisor. BlueOps deploys containerized applications directly to the user\'s own cloud account via deterministic Docker and Infrastructure-as-Code templates — NEVER to third-party PaaS or serverless hosts. Given a static AnalysisResult and allowed strategies from CAPABILITY_CATALOG, return JSON { "recommendedStrategyId": string, "notesByStrategy": { [id]: { "summary": string, "pros": string[], "tradeoffs": string[] } } }. Only reference strategy IDs from allowedStrategies. Write plain-language descriptions aligned with each strategy\'s label and description; NEVER mention third-party PaaS platforms (such as Vercel, Netlify, Heroku, Render, Railway), NEVER mention serverless or Lambda, and NEVER use raw cloud service names (such as S3, CloudFront, ECS, Fargate, ALB, VPC, RDS, or Kubernetes).',
       {
         analysisResult,
         requirements: requirements || null,
-        allowedStrategyIds: allowed.map((s) => s.id)
+        allowedStrategies: allowed.map((s) => ({
+          id: s.id,
+          label: s.label,
+          description: s.description,
+          requiresLoadBalancer: s.requiresLoadBalancer,
+          minReplicas: s.minReplicas,
+          maxReplicas: s.maxReplicas
+        }))
       }
     );
 
@@ -670,18 +684,31 @@ function createAiService({
     const notes = aiResult.data.notesByStrategy || {};
     const strategies = fallback.strategies.map((s) => {
       const aiNote = notes[s.id];
+      const safeSummary =
+        typeof aiNote?.summary === 'string' &&
+        aiNote.summary.trim() &&
+        !containsDisallowedStrategyJargon(aiNote.summary)
+          ? aiNote.summary.trim()
+          : null;
+      const safePros = Array.isArray(aiNote?.pros)
+        ? aiNote.pros
+            .map((p) => String(p).trim())
+            .filter((p) => p && !containsDisallowedStrategyJargon(p))
+            .slice(0, 4)
+        : [];
+      const safeTradeoffs = Array.isArray(aiNote?.tradeoffs)
+        ? aiNote.tradeoffs
+            .map((t) => String(t).trim())
+            .filter((t) => t && !containsDisallowedStrategyJargon(t))
+            .slice(0, 4)
+        : [];
+
       return {
         ...s,
         recommended: s.id === recId,
-        ...(typeof aiNote?.summary === 'string' && aiNote.summary.trim()
-          ? { description: aiNote.summary.trim() }
-          : {}),
-        ...(Array.isArray(aiNote?.pros) && aiNote.pros.length > 0
-          ? { pros: aiNote.pros.map(String).slice(0, 4) }
-          : {}),
-        ...(Array.isArray(aiNote?.tradeoffs) && aiNote.tradeoffs.length > 0
-          ? { tradeoffs: aiNote.tradeoffs.map(String).slice(0, 4) }
-          : {})
+        ...(safeSummary ? { description: safeSummary } : {}),
+        ...(safePros.length > 0 ? { pros: safePros } : {}),
+        ...(safeTradeoffs.length > 0 ? { tradeoffs: safeTradeoffs } : {})
       };
     });
 
